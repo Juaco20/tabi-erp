@@ -159,7 +159,8 @@ add_action(
 		if ( isset( $_GET['force-check'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			delete_site_transient( 'tabi_erp_remote' );
 		}
-	}
+	},
+	1
 );
 
 add_filter(
