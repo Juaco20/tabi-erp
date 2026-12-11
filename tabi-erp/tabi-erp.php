@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tabi ERP
  * Description: Gestión de Tabi Coffee: pedidos de WooCommerce en tiempo real, envíos, documentos, gastos, IVA y calendario de eventos.
- * Version: 1.6.0
+ * Version: 1.7.0
  * Plugin URI: https://github.com/Juaco20/tabi-erp
  * Update URI: https://github.com/Juaco20/tabi-erp
  * Author: Tabi Coffee
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TABI_ERP_VERSION', '1.6.0' );
+define( 'TABI_ERP_VERSION', '1.7.0' );
 define( 'TABI_ERP_UPDATE_URL', 'https://raw.githubusercontent.com/Juaco20/tabi-erp/main/update.json' );
 define( 'TABI_ERP_DB_VERSION', '1' );
 
@@ -400,6 +400,28 @@ function tabi_erp_blue_fetch( $os ) {
 		'servicio'  => isset( $g['serviceType'] ) ? sanitize_text_field( $g['serviceType'] ) : '',
 		'entregado' => tabi_erp_dmy( isset( $c['dateDL'] ) ? $c['dateDL'] . ' ' . ( isset( $c['timeDL'] ) ? $c['timeDL'] : '' ) : '' ),
 		'upd'       => time(),
+	);
+}
+
+function tabi_erp_blue_cfg_public() {
+	$c = get_option( 'tabi_erp_blue_cfg', array() );
+	$c = is_array( $c ) ? $c : array();
+	$p = array_merge(
+		array( 'g250' => 0.3, 'g500' => 0.55, 'g1000' => 1.1, 'pack' => 1.1, 'unidad' => 0.25, 'caja' => 0.1 ),
+		isset( $c['pesos'] ) && is_array( $c['pesos'] ) ? $c['pesos'] : array()
+	);
+	return array(
+		'entorno'      => isset( $c['entorno'] ) ? $c['entorno'] : 'QA (pruebas)',
+		'cuenta'       => isset( $c['cuenta'] ) ? $c['cuenta'] : '',
+		'usuario'      => isset( $c['usuario'] ) ? $c['usuario'] : '',
+		'servicio'     => isset( $c['servicio'] ) ? $c['servicio'] : 'Express',
+		'origenDir'    => isset( $c['origenDir'] ) ? $c['origenDir'] : '',
+		'origenComuna' => isset( $c['origenComuna'] ) ? $c['origenComuna'] : 'Villa Alemana',
+		'origenTel'    => isset( $c['origenTel'] ) ? $c['origenTel'] : '',
+		'tieneApikey'  => ! empty( $c['apikey'] ),
+		'tieneToken'   => ! empty( $c['token'] ),
+		'pesos'        => $p,
+		'api'          => false,
 	);
 }
 
@@ -1090,6 +1112,51 @@ add_action(
 						update_option( 'tabi_erp_recetas', $out, false );
 						delete_transient( 'tabi_erp_catalogo' );
 						return array( 'ok' => true, 'sync' => tabi_erp_sync_woo() );
+					},
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/blue/config',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => $perm,
+					'callback'            => function () {
+						return tabi_erp_blue_cfg_public();
+					},
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => $perm,
+					'callback'            => function ( WP_REST_Request $req ) {
+						$in  = (array) $req->get_json_params();
+						$cfg = get_option( 'tabi_erp_blue_cfg', array() );
+						$cfg = is_array( $cfg ) ? $cfg : array();
+						foreach ( array( 'entorno', 'cuenta', 'usuario', 'origenDir', 'origenComuna', 'origenTel', 'servicio' ) as $k ) {
+							if ( isset( $in[ $k ] ) ) {
+								$cfg[ $k ] = sanitize_text_field( $in[ $k ] );
+							}
+						}
+						// Las claves solo se escriben; nunca se devuelven al navegador.
+						foreach ( array( 'apikey', 'token' ) as $k ) {
+							if ( isset( $in[ $k ] ) && '' !== trim( (string) $in[ $k ] ) ) {
+								$cfg[ $k ] = trim( (string) $in[ $k ] );
+							}
+							if ( ! empty( $in[ 'borrar_' . $k ] ) ) {
+								unset( $cfg[ $k ] );
+							}
+						}
+						if ( isset( $in['pesos'] ) && is_array( $in['pesos'] ) ) {
+							$cfg['pesos'] = array();
+							foreach ( $in['pesos'] as $k => $v ) {
+								$cfg['pesos'][ preg_replace( '/[^a-z0-9]/', '', (string) $k ) ] = max( 0, (float) $v );
+							}
+						}
+						update_option( 'tabi_erp_blue_cfg', $cfg, false );
+						return tabi_erp_blue_cfg_public();
 					},
 				),
 			)

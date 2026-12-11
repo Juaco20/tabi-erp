@@ -375,7 +375,7 @@ function vEnvios() {
  const ent = L.filter(p => p.blue && p.blue.id === 'DELIVERED');
  const sinOs = activos().filter(p => (p.envio === 'Blue Express' || p.envio === 'Courier') && !p.blueOs && p.entrega !== 'Entregado');
  const upd = Math.max(0, ...L.map(p => (p.blue && p.blue.upd) || 0));
- return `<div class="vh"><h2>Envíos Blue Express</h2><div class="mnav"><button type="button" class="btn pri" data-bluesync>Actualizar estados</button></div></div>
+ return `<div class="vh"><h2>Envíos Blue Express</h2><div class="mnav"><button type="button" class="btn" data-bluecfg>Ajustes Blue Express</button><button type="button" class="btn pri" data-bluesync>Actualizar estados</button></div></div>
  <div class="kpis">
  <div class="kpi"><span class="sm">En camino</span><b>${camino.length}</b><span class="sm">sin entregar todavía</span></div>
  <div class="kpi"><span class="sm">Atrasados</span><b class="${late.length ? 'neg' : ''}">${late.length}</b><span class="sm">pasaron la fecha prometida</span></div>
@@ -385,6 +385,31 @@ function vEnvios() {
  ${sinOs.length ? `<div class="alert">${sinOs.length} pedido${sinOs.length > 1 ? 's' : ''} por courier sin OS: ${sinOs.slice(0, 6).map(p => esc(p.woo ? '#' + p.numero + ' ' + p.cliente : p.cliente)).join(', ')}. Ábrelos y anota la OS para seguirlos aquí.</div>` : ''}
  ${L.length ? `<table class="stack"><thead><tr><th>Pedido</th><th>OS</th><th>Estado en Blue Express</th><th>Último movimiento</th><th>Entrega prometida</th><th>Destino</th></tr></thead><tbody>${L.map(p => `<tr class="${atrasado(p) ? 'nuevo' : ''}" data-edit="pedidos:${esc(p.id)}"><td><strong>${esc(p.cliente)}</strong><small>${esc(p.woo ? 'Web #' + p.numero : p.canal || '')} · ${fD(p.fecha)}</small></td><td><a href="${esc(blueUrl(p.blueOs))}" target="_blank" rel="noopener">${esc(p.blueOs)}</a>${p.blue && p.blue.servicio ? `<small>${esc(p.blue.servicio)}</small>` : ''}</td><td>${bluePill(p)}${p.blue && p.blue.msg ? `<small>${esc(p.blue.msg)}</small>` : ''}</td><td>${p.blue && p.blue.id === 'DELIVERED' && p.blue.entregado ? 'Entregado ' + fDT(p.blue.entregado) : fDT(p.blue && p.blue.ult)}</td><td>${p.blue && p.blue.promesa ? fD(p.blue.promesa) + (atrasado(p) ? ' ' + pill('Atrasado', 'p-w') : '') : '—'}</td><td>${esc((p.blue && p.blue.destino) || '')}</td></tr>`).join('')}</tbody></table>` : empty('Todavía no hay pedidos con OS de Blue Express. Abre un pedido, elige “Blue Express” como forma de entrega y anota la OS.')}
  <p class="note">Los estados se consultan en el seguimiento público de blue.cl cada 30 minutos y al guardar una OS${upd ? '; última consulta ' + new Date(upd * 1000).toLocaleTimeString('es-CL', {hour: '2-digit', minute: '2-digit'}) : ''}. Los envíos entregados dejan de consultarse.</p>`;
+}
+
+let blueCfg = null;
+function pesoLineas(L) {
+ const P = (blueCfg && blueCfg.pesos) || {g250: 0.3, g500: 0.55, g1000: 1.1, pack: 1.1, unidad: 0.25, caja: 0.1}, VM = vmap(); let kg = 0;
+ L.forEach(l => { const info = VM[l.pid] || {}, r = S.recetas && info.p ? S.recetas[info.p] : null, g = info.g || l.g || 0, q = Number(l.q) || 0;
+  if (r && r.t === 'pack') kg += (P.pack || 1.1) * q; else if (r && r.t === 'unidad') kg += (P.unidad || 0.25) * q; else if (g) kg += (P['g' + g] || g / 1000 * 1.1) * q; });
+ return kg ? kg + (P.caja || 0) : 0;
+}
+const BLUE_F = [{k:'entorno',l:'Entorno',t:'select',o:['QA (pruebas)','Producción']},{k:'servicio',l:'Servicio por defecto',t:'select',o:['Express','Priority','SameDay']},{k:'cuenta',l:'Cuenta corriente Blue Express',t:'text'},{k:'usuario',l:'Usuario o código de cliente API',t:'text'},{k:'apikey',l:'API key',t:'password'},{k:'token',l:'Token o clave',t:'password'},{k:'origenDir',l:'Dirección de origen (retiro)',t:'text',w:1},{k:'origenComuna',l:'Comuna de origen',t:'text'},{k:'origenTel',l:'Teléfono de origen',t:'text'},{k:'g250',l:'Peso bolsa 250 g envasada (kg)',t:'number',step:'0.01'},{k:'g500',l:'Peso bolsa 500 g envasada (kg)',t:'number',step:'0.01'},{k:'g1000',l:'Peso bolsa 1 kg envasada (kg)',t:'number',step:'0.01'},{k:'pack',l:'Peso pack 1 kg (kg)',t:'number',step:'0.01'},{k:'unidad',l:'Peso caja Drip (kg)',t:'number',step:'0.01'},{k:'caja',l:'Caja de despacho (kg)',t:'number',step:'0.01'}];
+async function openBlueCfg() {
+ let c; try { c = await api('GET', 'blue/config'); } catch (e) { toast('No se pudo cargar'); return; }
+ blueCfg = c; cur = {col: 'bluecfg'};
+ $('#dt').textContent = 'Ajustes Blue Express';
+ $('#dsub').textContent = c.tieneApikey || c.tieneToken ? 'Las claves ya están guardadas. Déjalas en blanco para mantenerlas.' : 'Pega aquí las credenciales que te entregue Blue Express. Se guardan en tu WordPress y no vuelven a mostrarse.';
+ const v = {...c, ...c.pesos};
+ $('#fields').innerHTML = BLUE_F.map(f => f.t === 'password' ? `<label class="fld" for="tf_${f.k}"><span>${esc(f.l)}</span><input id="tf_${f.k}" name="${f.k}" type="password" autocomplete="new-password" placeholder="${(f.k === 'apikey' ? c.tieneApikey : c.tieneToken) ? 'Guardada' : 'Sin configurar'}"></label>` : field(f, v[f.k], false)).join('');
+ $('#del').hidden = true; dlg.showModal();
+}
+async function saveBlueCfg() {
+ const E = frm.elements, o = {pesos: {}};
+ ['entorno', 'servicio', 'cuenta', 'usuario', 'apikey', 'token', 'origenDir', 'origenComuna', 'origenTel'].forEach(k => { o[k] = E[k].value.trim(); });
+ ['g250', 'g500', 'g1000', 'pack', 'unidad', 'caja'].forEach(k => { o.pesos[k] = Number(E[k].value) || 0; });
+ dlg.close();
+ try { blueCfg = await api('POST', 'blue/config', o); toast('Ajustes guardados'); } catch (e) { toast('No se pudieron guardar'); }
 }
 
 /* ---------- Calendario ---------- */
@@ -592,7 +617,7 @@ function linesHTML() {
  const st = stockMap(), VM = vmap(), need = {};
  lines.forEach(l => Object.entries(consumoLinea(l, VM)).forEach(([o, q]) => { need[o] = (need[o] || 0) + q; }));
  const falta = Object.entries(need).filter(([o, q]) => q > (st[o] || 0) + (cur && cur.rec ? 0 : 0));
- return `<table class="lt"><tbody>${lines.map((l, i) => `<tr><td><strong>${esc(l.n)}</strong>${l.mols && l.mols.length > 1 ? `<select data-lmol="${i}" aria-label="Molienda">${l.mols.map(m => `<option value="${m.id}"${m.id === l.pid ? ' selected' : ''}>${esc(m.mol || 'Sin molienda')}</option>`).join('')}</select>` : ''}</td><td><input type="number" min="1" step="1" value="${l.q}" data-lq="${i}" aria-label="Cantidad"></td><td><input inputmode="numeric" value="${esc(money(l.p))}" data-lp="${i}" aria-label="Precio unitario"></td><td class="num">${clp(l.p * l.q)}</td><td><button type="button" class="btn ic" data-lx="${i}" aria-label="Quitar">×</button></td></tr>`).join('')}</tbody></table>${falta.length && !(cur && cur.rec) ? `<p class="lw">Ojo: no alcanza el stock de ${falta.map(([o]) => esc((invOf(o) || {}).nombre || o)).join(', ')}. Igual puedes guardar y quedará en negativo.</p>` : ''}`;
+ return `<table class="lt"><tbody>${lines.map((l, i) => `<tr><td><strong>${esc(l.n)}</strong>${l.mols && l.mols.length > 1 ? `<select data-lmol="${i}" aria-label="Molienda">${l.mols.map(m => `<option value="${m.id}"${m.id === l.pid ? ' selected' : ''}>${esc(m.mol || 'Sin molienda')}</option>`).join('')}</select>` : ''}</td><td><input type="number" min="1" step="1" value="${l.q}" data-lq="${i}" aria-label="Cantidad"></td><td><input inputmode="numeric" value="${esc(money(l.p))}" data-lp="${i}" aria-label="Precio unitario"></td><td class="num">${clp(l.p * l.q)}</td><td><button type="button" class="btn ic" data-lx="${i}" aria-label="Quitar">×</button></td></tr>`).join('')}</tbody></table>${falta.length && !(cur && cur.rec) ? `<p class="lw">Ojo: no alcanza el stock de ${falta.map(([o]) => esc((invOf(o) || {}).nombre || o)).join(', ')}. Igual puedes guardar y quedará en negativo.</p>` : ''}${pesoLineas(lines) ? `<p class="sm mut" style="margin:6px 0 0">Peso estimado para envío: ${pesoLineas(lines).toLocaleString('es-CL', {maximumFractionDigits: 2})} kg${blueCfg && blueCfg.api ? '' : ' · La emisión de OS se activa cuando conectes la API de Blue Express'}</p>` : ''}`;
 }
 function drawLines() { const b = $('#lines'); if (b) b.innerHTML = linesHTML(); const t = frm.elements.total; if (t && lines.length) t.value = money(lines.reduce((a, l) => a + l.p * l.q, 0)); }
 function addLine(o) {
@@ -684,6 +709,7 @@ frm.addEventListener('input', e => { const el = e.target; if (el.matches('[data-
 frm.addEventListener('submit', async e => {
  e.preventDefault(); if (!cur) return;
  if (cur.col === 'recetas') return saveRecetas();
+ if (cur.col === 'bluecfg') return saveBlueCfg();
  const isWoo = !!(cur.rec && cur.rec.woo); const o = {}; let bad = null;
  for (const f of F[cur.col]) {
   if (isWoo && !WOO_EDIT.includes(f.k)) continue;
@@ -774,6 +800,7 @@ root.addEventListener('click', e => {
  let el;
  if ((el = t.closest('[data-mov]'))) { if (!S.inv.length) { toast('Primero agrega un café al inventario'); return; } return openForm('movs', null, el.dataset.mov ? {o: el.dataset.mov, ...(el.dataset.tipo ? {tipo: el.dataset.tipo} : {})} : {}); }
  if ((el = t.closest('[data-recetas]'))) return openRecetas();
+ if ((el = t.closest('[data-bluecfg]'))) return openBlueCfg();
  if ((el = t.closest('[data-sync]'))) { const on = el.dataset.sync === '1'; if (on && !S.movs.length) { toast('Primero registra el stock de cada café'); return; } el.disabled = true; return api('POST', 'inv/config', {sync: on}).then(r => { toast(on ? 'Tienda conectada: ' + r.actualizados + ' opciones actualizadas' : 'Tienda desconectada'); return load(true); }).catch(() => toast('No se pudo cambiar')).finally(() => { el.disabled = false; }); }
  if ((el = t.closest('[data-m]'))) return shift(Number(el.dataset.m));
  if ((el = t.closest('[data-new]'))) return openForm(el.dataset.new);
@@ -806,6 +833,7 @@ addEventListener('hashchange', render);
 new MutationObserver(() => { for (const c of root.querySelectorAll('.stack td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || ''; } }).observe(root, {childList: true, subtree: true});
 render();
 load();
+api('GET', 'blue/config').then(c => { blueCfg = c; }).catch(() => {});
 setInterval(() => { if (!document.hidden) load(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 })();
