@@ -36,7 +36,7 @@ const F = {
   {k:'hora',l:'Hora de inicio',t:'time'},{k:'horaFin',l:'Hora de término',t:'time'},{k:'cliente',l:'Cliente',t:'text'},{k:'contacto',l:'Contacto',t:'text'},{k:'lugar',l:'Lugar',t:'text',w:1},
   {k:'tipo',l:'Tipo',t:'select',o:['Evento privado','Corporativo','Matrimonio','Feria / mercado','Calle','Otro']},{k:'personas',l:'Personas estimadas',t:'number'},
   {k:'monto',l:'Monto cotizado (IVA incluido)',t:'money'},{k:'abono',l:'Abono recibido',t:'money'},{k:'notas',l:'Notas',t:'textarea',w:1}],
- clientes: [{k:'tipo',l:'Tipo de cliente',t:'select',o:['Empresa','Persona']},{k:'nombre',l:'Nombre o nombre de fantasía',t:'text',req:1,ph:'Ej: Cantera Café, María Pérez'},{k:'razon',l:'Razón social',t:'text',e:1,h:'Tal como aparece en el SII'},{k:'rut',l:'RUT',t:'text',ph:'12.345.678-5',h:'Se valida el dígito verificador'},{k:'giro',l:'Giro',t:'text',e:1},{k:'contactoNombre',l:'Persona de contacto',t:'text',e:1},{k:'telefono',l:'Teléfono',t:'text'},{k:'email',l:'Correo',t:'text'},{k:'direccion',l:'Dirección',t:'text',w:1},{k:'comuna',l:'Comuna',t:'text'},{k:'ciudad',l:'Ciudad o región',t:'text'},{k:'doc',l:'Documento habitual',t:'select',o:['Boleta','Factura','Sin documento']},{k:'pagoCond',l:'Condición de pago',t:'select',o:['Contado','Transferencia al recibir','15 días','30 días']},{k:'canal',l:'Canal habitual',t:'select',o:CANAL},{k:'envio',l:'Entrega habitual',t:'select',o:['Retiro en Cantera Café','Blue Express','Despacho propio','Courier','Mercado Envíos','En evento / carro']},{k:'notas',l:'Notas',t:'textarea',w:1}],
+ clientes: [{k:'tipo',l:'Tipo de cliente',t:'select',o:['Empresa','Persona']},{k:'nombre',l:'Nombre o nombre de fantasía',t:'text',req:1,ph:'Ej: Cantera Café, María Pérez'},{k:'razon',l:'Razón social',t:'text',e:1,er:1,h:'Tal como aparece en el SII'},{k:'rut',l:'RUT',t:'text',er:1,ph:'12.345.678-5',h:'Se valida el dígito verificador'},{k:'giro',l:'Giro',t:'text',e:1,er:1},{k:'contactoNombre',l:'Persona de contacto',t:'text',e:1},{k:'telefono',l:'Teléfono',t:'text'},{k:'email',l:'Correo',t:'text'},{k:'direccion',l:'Dirección',t:'text',w:1,er:1},{k:'comuna',l:'Comuna',t:'text',er:1},{k:'ciudad',l:'Ciudad o región',t:'text'},{k:'doc',l:'Documento habitual',t:'select',o:['Boleta','Factura','Sin documento']},{k:'pagoCond',l:'Condición de pago',t:'select',o:['Contado','Transferencia al recibir','15 días','30 días']},{k:'canal',l:'Canal habitual',t:'select',o:CANAL},{k:'envio',l:'Entrega habitual',t:'select',o:['Retiro en Cantera Café','Blue Express','Despacho propio','Courier','Mercado Envíos','En evento / carro']},{k:'notas',l:'Notas',t:'textarea',w:1}],
  inv: [{k:'nombre',l:'Café o producto',t:'text',req:1,w:1,ph:'Ej: Bolivia Karanavi'},{k:'unidad',l:'Se controla en',t:'select',o:[['g','Kilos (café a granel)'],['u','Unidades (cajas, accesorios)']]},{k:'minimo',l:'Stock mínimo',t:'number',step:'0.1',h:'En kg, o en unidades. Bajo esto te avisa.'},{k:'costo',l:'Costo por kg o por unidad',t:'money'},{k:'notas',l:'Notas',t:'textarea',w:1}],
  movs: [{k:'o',l:'Café o producto',t:'select',req:1,o:() => S.inv.map(i => [i.id, i.nombre])},{k:'tipo',l:'Movimiento',t:'select',o:['Entrada (tostado o compra)','Merma','Conteo físico']},{k:'cant',l:'Cantidad',t:'number',step:'0.001',req:1,h:'En kg para café (0,25 = 250 g). En conteo físico, lo que hay en total.'},{k:'fecha',l:'Fecha',t:'date',req:1},{k:'nota',l:'Nota',t:'text',w:1,ph:'Ej: tueste lote 12, proveedor…'}],
  iva: [{k:'periodo',l:'Período (mes del IVA)',t:'month',req:1},{k:'fecha',l:'Fecha de pago',t:'date',req:1},{k:'monto',l:'IVA pagado',t:'money',req:1},{k:'ppm',l:'PPM pagado',t:'money'},{k:'folio',l:'Folio F29',t:'text'},{k:'notas',l:'Notas',t:'textarea',w:1}]
@@ -494,7 +494,7 @@ function cliHistory(c) {
  const tot = sum(L, 'total'), deuda = L.reduce((a, p) => a + saldo(p), 0);
  return `<div class="fld w hist"><span>Historial</span><div class="mini"><div><b>${L.length}</b><span>pedidos</span></div><div><b>${clp(tot)}</b><span>comprado en total</span></div><div><b>${L.length ? clp(tot / L.length) : '—'}</b><span>ticket promedio</span></div><div><b class="${deuda ? 'neg' : ''}">${clp(deuda)}</b><span>por cobrar</span></div></div>${L.slice(0, 8).map(p => `<div class="hrow"><span>${fD(p.fecha)} · ${esc(p.woo ? 'Web #' + p.numero : p.canal || '')}</span><span>${esc(p.detalle || '')}</span><b>${clp(p.total)}</b></div>`).join('') || '<span class="sm mut">Sin pedidos todavía.</span>'}</div>`;
 }
-function empToggle() { const t = frm.elements.tipo; if (!t || !cur || cur.col !== 'clientes') return; $('#fields').querySelectorAll('.emp').forEach(x => x.hidden = t.value !== 'Empresa'); }
+function empToggle() { const t = frm.elements.tipo; if (!t || !cur || cur.col !== 'clientes') return; const e = t.value === 'Empresa'; $('#fields').classList.toggle('is-emp', e); $('#fields').querySelectorAll('.emp').forEach(x => x.hidden = !e); $('#dsub').textContent = e ? 'Empresa: razón social, RUT, giro, dirección y comuna son obligatorios para poder facturar.' : 'Persona: solo el nombre es obligatorio. El resto anótalo si te lo dan.'; }
 async function importClientes() {
  const seen = new Set(), nuevos = [];
  S.pedidos.filter(p => p.woo && p.email && !cliMatch(p)).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).forEach(p => { const e = p.email.toLowerCase(); if (seen.has(e)) return; seen.add(e); const tel = String(p.contacto || '').replace(p.email, '').trim(); nuevos.push({tipo: 'Persona', nombre: p.cliente, email: p.email, telefono: tel, doc: 'Boleta', canal: 'Web tabicoffee.cl', creado: Date.now()}); });
@@ -504,11 +504,10 @@ async function importClientes() {
 // Selector de cliente dentro del pedido
 function cliSugg(q) {
  const box = $('#csug'); if (!box) return;
- const t = norm(q).split(/\s+/).filter(Boolean);
- if (!t.length) { box.innerHTML = ''; return; }
- const L = S.clientes.filter(c => { const k = norm([c.nombre, c.razon, c.rut, rutClean(c.rut), c.email, c.telefono].join(' ')); return t.every(x => k.includes(x)); }).slice(0, 6);
+ const t = norm(q).split(/\s+/).filter(Boolean), st = cliStats();
+ const L = (t.length ? S.clientes.filter(c => { const k = norm([c.nombre, c.razon, c.rut, rutClean(c.rut), c.email, c.telefono].join(' ')); return t.every(x => k.includes(x)); }) : [...S.clientes].sort((a, b) => ((st[b.id] || {}).u || '').localeCompare((st[a.id] || {}).u || '') || cliName(a).localeCompare(cliName(b)))).slice(0, t.length ? 8 : 6);
  cliSugg.list = L;
- box.innerHTML = L.map((c, i) => `<button type="button" class="sg" data-csg="${i}"><span><strong>${esc(cliName(c))}</strong>${c.razon && c.razon !== c.nombre ? ' · ' + esc(c.razon) : ''}</span><span class="sm mut">${esc(c.rut ? rutFmt(c.rut) : c.tipo || '')}</span></button>`).join('') + `<button type="button" class="sg nuevo" data-cnew><span>+ Crear cliente “${esc(q.trim())}”</span><span class="sm mut">con RUT y datos</span></button>`;
+ box.innerHTML = L.map((c, i) => `<button type="button" class="sg" data-csg="${i}"><span><strong>${esc(cliName(c))}</strong>${c.razon && c.razon !== c.nombre ? ' · ' + esc(c.razon) : ''}</span><span class="sm mut">${esc(c.rut ? rutFmt(c.rut) : c.tipo || '')}</span></button>`).join('') + (t.length && !L.length ? '<div class="sm mut" style="padding:6px 12px">No hay clientes con ese nombre.</div>' : '') + `<button type="button" class="sg nuevo" data-cnew><span>+ Agregar nuevo cliente${q.trim() ? ` “${esc(q.trim())}”` : ''}</span><span class="sm mut">persona o empresa</span></button>`;
 }
 function cliInfo(c) { return c ? `${esc(c.tipo || 'Persona')}${c.razon ? ' · ' + esc(c.razon) : ''}${c.rut ? ' · RUT ' + esc(rutFmt(c.rut)) : ''}${c.pagoCond ? ' · Pago: ' + esc(c.pagoCond) : ''}` : 'Cliente sin ficha: no se guardan sus datos para la próxima vez.'; }
 function pickCliente(c) {
@@ -655,7 +654,7 @@ function field(f, v, off) {
  else if (f.t === 'textarea') inp = `<textarea id="${id}" name="${f.k}" rows="2" placeholder="${esc(f.ph || '')}"${dis}>${esc(val)}</textarea>`;
  else if (f.t === 'money') inp = `<input id="${id}" name="${f.k}" inputmode="numeric" autocomplete="off" data-money value="${esc(money(val))}" placeholder="$0"${dis}>`;
  else inp = `<input id="${id}" name="${f.k}" type="${f.t}" value="${esc(val)}"${f.t === 'number' ? ` min="0" step="${f.step || 1}" inputmode="decimal"` : ''}${f.ph ? ` placeholder="${esc(f.ph)}"` : ''}${dis}>`;
- return `<label class="fld${f.w ? ' w' : ''}${f.e ? ' emp' : ''}" for="${id}"><span>${esc(f.l)}${f.req && !off ? '&nbsp;*' : ''}</span>${inp}${f.h ? `<span class="h">${esc(f.h)}</span>` : ''}</label>`;
+ return `<label class="fld${f.w ? ' w' : ''}${f.e ? ' emp' : ''}" for="${id}"><span>${esc(f.l)}${f.req && !off ? '&nbsp;*' : ''}${f.er ? '<i class="re">&nbsp;*</i>' : ''}</span>${inp}${f.h ? `<span class="h">${esc(f.h)}</span>` : ''}</label>`;
 }
 function defaults(col) {
  const t = today();
@@ -696,6 +695,7 @@ frm.addEventListener('submit', async e => {
   if (f.req && (v === null || v === '')) bad = bad || el; o[f.k] = v;
  }
  if (bad) { bad.focus(); toast('Completa los campos con *'); return; }
+ if (cur.col === 'clientes' && o.tipo === 'Empresa') { const miss = F.clientes.filter(f => f.er && !String(o[f.k] || '').trim()); if (miss.length) { frm.elements[miss[0].k].focus(); toast('Para empresas falta: ' + miss.map(f => f.l.toLowerCase()).join(', ')); return; } }
  if (cur.col === 'clientes') { if (o.rut) { if (!rutOk(o.rut)) { frm.elements.rut.focus(); toast('El RUT no es válido, revisa el dígito verificador'); return; } o.rut = rutFmt(o.rut); } if (o.tipo !== 'Empresa') { o.razon = ''; o.giro = ''; } if (o.email) o.email = o.email.toLowerCase(); }
  if (cur.col === 'pedidos' && !isWoo) { const cid = frm.elements.clienteId ? frm.elements.clienteId.value : ''; const c = cid ? cliOf(cid) : null; o.clienteId = c ? c.id : ''; o.clienteRut = c ? c.rut || '' : ''; o.clienteRazon = c ? c.razon || '' : ''; o.clienteTipo = c ? c.tipo || '' : ''; if (c && c.email) o.email = c.email; }
  if (cur.col === 'pedidos' && !isWoo && o.items && o.items.length && !o.detalle) o.detalle = o.items.map(l => l.q + ' × ' + l.n + (l.mol ? ' (' + l.mol + ')' : '')).join(', ');
@@ -713,10 +713,12 @@ frm.addEventListener('submit', async e => {
  } catch (err) { toast('No se pudo guardar'); }
 });
 $('#cancel').addEventListener('click', () => dlg.close());
+frm.addEventListener('focusin', e => { if (e.target.id === 'tf_cliente') cliSugg(e.target.value); });
 frm.addEventListener('click', e => {
  let el;
+ if (!e.target.closest('.cpk')) { const b = $('#csug'); if (b) b.innerHTML = ''; }
  if ((el = e.target.closest('[data-csg]'))) { const c = (cliSugg.list || [])[Number(el.dataset.csg)]; if (c) pickCliente(c); return; }
- if ((el = e.target.closest('[data-cnew]'))) { const nombre = frm.elements.cliente.value.trim(); cur.backNext = {col: 'pedidos', id: cur.id, pre: snapPedido()}; dlg.close(); return openForm('clientes', null, {nombre, tipo: 'Empresa'}); }
+ if ((el = e.target.closest('[data-cnew]'))) { const nombre = frm.elements.cliente.value.trim(); cur.backNext = {col: 'pedidos', id: cur.id, pre: snapPedido()}; dlg.close(); return openForm('clientes', null, {nombre, tipo: 'Persona'}); }
  if ((el = e.target.closest('[data-sg]'))) { const o = (sugg.list || [])[Number(el.dataset.sg)]; if (o) { addLine(o); const q = $('#lq'); q.value = ''; sugg(''); q.focus(); } return; }
  if ((el = e.target.closest('[data-lx]'))) { lines.splice(Number(el.dataset.lx), 1); drawLines(); }
 });

@@ -142,3 +142,5 @@
 .tabi-erp .sg.nuevo{background:#fff;border:1.5px dashed var(--band)}
 .tabi-erp .sg strong{font-weight:600}
 .tabi-erp .hist .mini{margin:6px 0 10px}.tabi-erp .hrow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;font-weight:400;font-size:14px;padding:6px 0;border-top:1px solid var(--line)}.tabi-erp .hrow span:first-child{color:var(--mut)}.tabi-erp .hrow span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabi-erp .re{display:none;font-style:normal}.tabi-erp #fields.is-emp .re{display:inline}
+.tabi-erp .cpk{position:relative}

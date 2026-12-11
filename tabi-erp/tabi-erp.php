@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tabi ERP
  * Description: Gestión de Tabi Coffee: pedidos de WooCommerce en tiempo real, envíos, documentos, gastos, IVA y calendario de eventos.
- * Version: 1.5.0
+ * Version: 1.6.0
  * Plugin URI: https://github.com/Juaco20/tabi-erp
  * Update URI: https://github.com/Juaco20/tabi-erp
  * Author: Tabi Coffee
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TABI_ERP_VERSION', '1.5.0' );
+define( 'TABI_ERP_VERSION', '1.6.0' );
 define( 'TABI_ERP_UPDATE_URL', 'https://raw.githubusercontent.com/Juaco20/tabi-erp/main/update.json' );
 define( 'TABI_ERP_DB_VERSION', '1' );
 
@@ -856,6 +856,131 @@ function tabi_erp_productos_tienda() {
 	}
 	return $out;
 }
+
+/* ------------------------------------------------------------------ */
+/* Clientes de la tienda: cada compra web crea o completa su ficha      */
+/* ------------------------------------------------------------------ */
+function tabi_erp_cliente_from_order( $o ) {
+	if ( ! $o instanceof WC_Order || $o instanceof WC_Order_Refund ) {
+		return;
+	}
+	if ( in_array( $o->get_status(), array( 'checkout-draft', 'trash' ), true ) ) {
+		return;
+	}
+	global $wpdb;
+	$email = strtolower( trim( (string) $o->get_billing_email() ) );
+	$tel   = trim( (string) $o->get_billing_phone() );
+	if ( '' === $email && '' === $tel ) {
+		return;
+	}
+	$nombre = trim( $o->get_billing_first_name() . ' ' . $o->get_billing_last_name() );
+	$rut    = '';
+	foreach ( $o->get_meta_data() as $m ) {
+		$d = $m->get_data();
+		if ( is_string( $d['value'] ) && false !== stripos( $d['key'], 'rut' ) && preg_match( '/^[0-9.\s]{6,12}-?[0-9kK]$/', trim( $d['value'] ) ) ) {
+			$rut = trim( $d['value'] );
+			break;
+		}
+	}
+	$dir   = trim( $o->get_billing_address_1() . ' ' . $o->get_billing_address_2() );
+	$datos = array(
+		'tipo'      => 'Persona',
+		'nombre'    => '' !== $nombre ? $nombre : ( $o->get_billing_company() ? $o->get_billing_company() : 'Cliente web' ),
+		'email'     => $email,
+		'telefono'  => $tel,
+		'rut'       => $rut,
+		'direccion' => $dir,
+		'comuna'    => (string) $o->get_billing_city(),
+		'ciudad'    => (string) $o->get_billing_state(),
+		'doc'       => 'Boleta',
+		'canal'     => 'Web tabicoffee.cl',
+		'origen'    => 'Tienda web',
+		'notas'     => $o->get_billing_company() ? 'Empresa indicada en la compra: ' . $o->get_billing_company() : '',
+	);
+	// ¿Ya existe? Se busca por correo y, si no hay correo, por teléfono.
+	$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT id, data FROM ' . tabi_erp_table() . ' WHERE col = %s', 'clientes' ), ARRAY_A ); // phpcs:ignore
+	$found = null;
+	foreach ( (array) $rows as $r ) {
+		$d = json_decode( $r['data'], true );
+		if ( ! is_array( $d ) ) {
+			continue;
+		}
+		$de = strtolower( isset( $d['email'] ) ? (string) $d['email'] : '' );
+		$dt = preg_replace( '/\D/', '', isset( $d['telefono'] ) ? (string) $d['telefono'] : '' );
+		if ( ( '' !== $email && $de === $email ) || ( '' === $email && '' !== $tel && $dt === preg_replace( '/\D/', '', $tel ) ) ) {
+			$found = array( $r['id'], $d );
+			break;
+		}
+	}
+	$now = (int) round( microtime( true ) * 1000 );
+	if ( $found ) {
+		// Solo completa lo que falte; nunca pisa lo que ya editaste.
+		$d   = $found[1];
+		$cam = false;
+		foreach ( array( 'telefono', 'rut', 'direccion', 'comuna', 'ciudad', 'email' ) as $k ) {
+			if ( empty( $d[ $k ] ) && ! empty( $datos[ $k ] ) ) {
+				$d[ $k ] = $datos[ $k ];
+				$cam     = true;
+			}
+		}
+		if ( ! $cam ) {
+			return;
+		}
+		$d['upd'] = $now;
+		$wpdb->update( tabi_erp_table(), array( 'data' => wp_json_encode( $d ), 'upd' => $now ), array( 'id' => $found[0] ), array( '%s', '%d' ), array( '%s' ) );
+		return;
+	}
+	$datos['creado'] = $created = $o->get_date_created() ? $o->get_date_created()->getTimestamp() * 1000 : $now;
+	$datos['upd']    = $now;
+	$wpdb->replace(
+		tabi_erp_table(),
+		array(
+			'id'   => 'cli-w' . substr( md5( '' !== $email ? $email : $tel ), 0, 12 ),
+			'col'  => 'clientes',
+			'data' => wp_json_encode( $datos ),
+			'upd'  => $now,
+		),
+		array( '%s', '%s', '%s', '%d' )
+	);
+}
+
+function tabi_erp_web_order_hook( $order ) {
+	$o = is_numeric( $order ) ? wc_get_order( $order ) : $order;
+	tabi_erp_cliente_from_order( $o );
+	tabi_erp_order_movs( $o );
+}
+add_action( 'woocommerce_store_api_checkout_order_processed', 'tabi_erp_web_order_hook', 20, 1 );
+add_action(
+	'woocommerce_order_status_changed',
+	function ( $id, $from, $to, $order ) {
+		tabi_erp_cliente_from_order( $order );
+	},
+	25,
+	4
+);
+
+// Una sola vez: crea las fichas de quienes ya compraron en la tienda.
+add_action(
+	'admin_init',
+	function () {
+		if ( get_option( 'tabi_erp_cli_backfill' ) || ! function_exists( 'wc_get_orders' ) || ! tabi_erp_can() ) {
+			return;
+		}
+		update_option( 'tabi_erp_cli_backfill', time() );
+		$orders = wc_get_orders(
+			array(
+				'type'    => 'shop_order',
+				'limit'   => 600,
+				'orderby' => 'date',
+				'order'   => 'ASC',
+				'status'  => array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ),
+			)
+		);
+		foreach ( $orders as $o ) {
+			tabi_erp_cliente_from_order( $o );
+		}
+	}
+);
 
 /* ------------------------------------------------------------------ */
 /* API REST privada (solo administradores de la tienda)                */

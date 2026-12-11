@@ -1,9 +1,14 @@
 {
-  "version": "1.5.0",
-  "download_url": "https://raw.githubusercontent.com/Juaco20/tabi-erp/main/dist/tabi-erp.zip?v=1.5.0",
+  "version": "1.6.0",
+  "download_url": "https://raw.githubusercontent.com/Juaco20/tabi-erp/main/dist/tabi-erp.zip?v=1.6.0",
   "requires_php": "7.4",
-  "changelog": "<h4>1.5.0 — 2026-12-11</h4><p>Clientes: fichas de empresas y personas con RUT validado, razón social, giro, contacto, dirección, documento y condición de pago; selector de cliente en pedidos que completa los datos; crear cliente desde el pedido; historial por cliente; importar clientes de la tienda; RUT en el libro de ventas.</p><h4>1.4.0 — 2026-12-11</h4><p>Inventario oficial en el ERP: stock en kilos por origen, descuento automático de ventas web y manuales, selector de productos en pedidos, disponibilidad sincronizada con la tienda, formatos y moliendas más vendidos.</p><h4>1.3.0 — 2026-12-11</h4><p>Dashboard completo con filtro de período, envíos Blue Express con estado automático y actualizaciones automáticas desde GitHub.</p>",
+  "changelog": "<h4>1.6.0 — 2026-12-11</h4><p>Agregar nuevo cliente desde la lista del pedido; personas solo con nombre obligatorio y empresas con datos de facturación obligatorios; cada compra web crea o completa la ficha del cliente automáticamente y se cargan los compradores anteriores.</p><h4>1.5.0 — 2026-12-11</h4><p>Clientes: fichas de empresas y personas con RUT validado, razón social, giro, contacto, dirección, documento y condición de pago; selector de cliente en pedidos que completa los datos; crear cliente desde el pedido; historial por cliente; importar clientes de la tienda; RUT en el libro de ventas.</p><h4>1.4.0 — 2026-12-11</h4><p>Inventario oficial en el ERP: stock en kilos por origen, descuento automático de ventas web y manuales, selector de productos en pedidos, disponibilidad sincronizada con la tienda, formatos y moliendas más vendidos.</p><h4>1.3.0 — 2026-12-11</h4><p>Dashboard completo con filtro de período, envíos Blue Express con estado automático y actualizaciones automáticas desde GitHub.</p>",
   "log": [
+    {
+      "version": "1.6.0",
+      "fecha": "2026-12-11",
+      "cambios": "Agregar nuevo cliente desde la lista del pedido; personas solo con nombre obligatorio y empresas con datos de facturación obligatorios; cada compra web crea o completa la ficha del cliente automáticamente y se cargan los compradores anteriores."
+    },
     {
       "version": "1.5.0",
       "fecha": "2026-12-11",
