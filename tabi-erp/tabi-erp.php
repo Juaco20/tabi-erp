@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tabi ERP
  * Description: Gestión de Tabi Coffee: pedidos de WooCommerce en tiempo real, envíos, documentos, gastos, IVA y calendario de eventos.
-  * Version: 1.8.1
+  * Version: 1.8.2
  * Plugin URI: https://github.com/Juaco20/tabi-erp
  * Update URI: https://github.com/Juaco20/tabi-erp
  * Author: Tabi Coffee
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TABI_ERP_VERSION', '1.8.1' );
+define( 'TABI_ERP_VERSION', '1.8.2' );
 define( 'TABI_ERP_UPDATE_URL', 'https://raw.githubusercontent.com/Juaco20/tabi-erp/main/update.json' );
 define( 'TABI_ERP_DB_VERSION', '1' );
 
@@ -1111,13 +1111,16 @@ function tabi_erp_costo_linea( $pid, $qty, $inv, $cst ) {
 		}
 		$c += ( isset( $inv[ $o ]['unidad'] ) && 'u' === $inv[ $o ]['unidad'] ) ? $q * $ci : $q / 1000 * $ci;
 	}
-	$et = (float) ( isset( $cst['etiqueta'] ) ? $cst['etiqueta'] : 0 );
+	$et  = (float) ( isset( $cst['etiqueta'] ) ? $cst['etiqueta'] : 0 );
+	$etq = function ( $k ) use ( $cst, $et ) {
+		return isset( $cst[ 'et' . $k ] ) && '' !== $cst[ 'et' . $k ] ? (float) $cst[ 'et' . $k ] : $et;
+	};
 	if ( 'pack' === $r['t'] ) {
-		$c += ( (float) ( isset( $cst['envPack'] ) ? $cst['envPack'] : 0 ) ) * $qty;
+		$c += ( (float) ( isset( $cst['envPack'] ) ? $cst['envPack'] : 0 ) + $etq( 'Pack' ) ) * $qty;
 	} elseif ( 'origen' === $r['t'] ) {
 		$info = tabi_erp_var_info( $p );
 		$g    = $info['g'];
-		$c   += ( (float) ( isset( $cst[ 'env' . $g ] ) ? $cst[ 'env' . $g ] : 0 ) + $et ) * $qty;
+		$c   += ( (float) ( isset( $cst[ 'env' . $g ] ) ? $cst[ 'env' . $g ] : 0 ) + $etq( $g ) ) * $qty;
 	}
 	return $c;
 }
@@ -1274,6 +1277,9 @@ function tabi_erp_reporte_html( $mes ) {
 			$prod[ $k ][0] += (float) $l['q'];
 			$prod[ $k ][1] += (float) ( isset( $l['t'] ) ? $l['t'] : 0 );
 		}
+		if ( $ok && in_array( isset( $p['envio'] ) ? $p['envio'] : '', array( 'Blue Express', 'Courier', 'Despacho propio', 'Mercado Envíos' ), true ) ) {
+			$cp += (float) ( isset( $cst['empEnvio'] ) ? $cst['empEnvio'] : 0 );
+		}
 		if ( $ok ) {
 			$costo += $cp;
 			$netoc += (float) $p['total'] / 1.19;
@@ -1324,7 +1330,7 @@ function tabi_erp_reporte_html( $mes ) {
 	$h     .= $fila( 'Ticket promedio', count( $peds ) ? tabi_erp_clp( $ventas / count( $peds ) ) : '—' );
 	$h     .= $fila( 'Gastos registrados', tabi_erp_clp( $gastos ) );
 	$h     .= $fila( 'Resultado (ventas − gastos)', tabi_erp_clp( $ventas - $gastos ) );
-	$h     .= $fila( 'Costo de lo vendido (café, envase, etiqueta)', $netoc ? tabi_erp_clp( $costo ) : 'sin datos de costo' );
+	$h     .= $fila( 'Costo de lo vendido (café, envase, etiqueta y empaque de envío)', $netoc ? tabi_erp_clp( $costo ) : 'sin datos de costo' );
 	$h     .= $fila( 'Margen bruto (sin IVA)', null === $margen ? '—' : round( $margen ) . ' %' );
 	$h     .= $fila( 'Eventos confirmados o realizados', (string) count( $evs ) );
 	$h     .= '</table>';
