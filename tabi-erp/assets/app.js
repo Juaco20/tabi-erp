@@ -29,13 +29,16 @@ const F = {
   {k:'entrega',l:'Estado de entrega',t:'select',o:ENT},{k:'envio',l:'Forma de entrega',t:'select',o:['Retiro en Cantera Café','Blue Express','Despacho propio','Courier','Mercado Envíos','En evento / carro']},{k:'direccion',l:'Dirección de entrega',t:'text',w:1},
   {k:'entregaFecha',l:'Fecha comprometida',t:'date'},{k:'blueOs',l:'OS Blue Express',t:'text',h:'N.º de orden de servicio: el estado se actualiza solo'},{k:'courier',l:'Otro courier y n.º de seguimiento',t:'text'},{k:'costoEnvio',l:'Costo de envío que pagas tú',t:'money'},
   {k:'doc',l:'Documento',t:'select',o:['Por emitir','Boleta','Factura','Sin documento']},{k:'folio',l:'Folio',t:'text'},{k:'notas',l:'Notas',t:'textarea',w:1}],
- gastos: [{k:'fecha',l:'Fecha',t:'date',req:1},{k:'proveedor',l:'Proveedor',t:'text',req:1},{k:'cat',l:'Categoría',t:'select',o:CAT},{k:'total',l:'Total (IVA incluido)',t:'money',req:1},
-  {k:'detalle',l:'Detalle',t:'textarea',w:1},{k:'doc',l:'Documento',t:'select',o:['Factura','Boleta','Sin documento'],h:'Solo la factura da IVA recuperable'},{k:'folio',l:'Folio',t:'text'},
-  {k:'medio',l:'Medio de pago',t:'select',o:MEDIO},{k:'estado',l:'Estado',t:'select',o:['Pagado','Por pagar']},{k:'notas',l:'Notas',t:'textarea',w:1}],
+ gastos: [{k:'fecha',l:'Fecha',t:'date',req:1},{k:'proveedor',l:'Proveedor',t:'prov',req:1},{k:'cat',l:'Categoría',t:'select',o:CAT},{k:'total',l:'Total (IVA incluido)',t:'money',req:1},
+  {k:'detalle',l:'Detalle',t:'textarea',w:1},{k:'doc',l:'Documento',t:'select',o:['Factura','Boleta','Sin documento'],h:'Solo la factura da IVA recuperable'},{k:'folio',l:'Folio',t:'text'},{k:'cantidad',l:'Cantidad comprada',t:'number',step:'0.001',h:'Opcional: para ver el precio por kg o unidad'},{k:'unidadCant',l:'Unidad',t:'select',o:['kg','unidades','litros']},
+  {k:'medio',l:'Medio de pago',t:'select',o:MEDIO},{k:'estado',l:'Estado',t:'select',o:['Pagado','Por pagar']},{k:'vence',l:'Vence el pago',t:'date',h:'Si queda por pagar. Se calcula con la condición del proveedor.'},{k:'notas',l:'Notas',t:'textarea',w:1}],
  eventos: [{k:'nombre',l:'Evento',t:'text',req:1,w:1},{k:'fecha',l:'Fecha',t:'date',req:1},{k:'estado',l:'Estado',t:'select',o:['Posible','Cotizado','Confirmado','Realizado','Cancelado']},
   {k:'hora',l:'Hora de inicio',t:'time'},{k:'horaFin',l:'Hora de término',t:'time'},{k:'cliente',l:'Cliente',t:'text'},{k:'contacto',l:'Contacto',t:'text'},{k:'lugar',l:'Lugar',t:'text',w:1},
   {k:'tipo',l:'Tipo',t:'select',o:['Evento privado','Corporativo','Matrimonio','Feria / mercado','Calle','Otro']},{k:'personas',l:'Personas estimadas',t:'number'},
-  {k:'monto',l:'Monto cotizado (IVA incluido)',t:'money'},{k:'abono',l:'Abono recibido',t:'money'},{k:'notas',l:'Notas',t:'textarea',w:1}],
+  {k:'monto',l:'Monto cotizado (IVA incluido)',t:'money'},{k:'abono',l:'Abono recibido',t:'money'},{k:'notas',l:'Notas',t:'textarea',w:1},
+  {k:'check',l:'Checklist para llevar',t:'checklist',w:1},{k:'_s1',l:'Cierre del evento',t:'sep'},{k:'cobrado',l:'Cobrado real (IVA incluido)',t:'money'},{k:'cafeO',l:'Café usado',t:'select',o:() => [['', '—'], ...S.inv.filter(i => i.unidad !== 'u').map(i => [i.id, i.nombre])]},{k:'cafeKg',l:'Kilos de café usados',t:'number',step:'0.01',h:'Se descuenta del inventario'},{k:'cLeche',l:'Costo leche',t:'money'},{k:'cInsumos',l:'Costo vasos e insumos',t:'money'},{k:'cTransporte',l:'Costo transporte y combustible',t:'money'},{k:'cPersonal',l:'Costo personal',t:'money'}],
+ proveedores: [{k:'nombre',l:'Proveedor',t:'text',req:1,w:1},{k:'rut',l:'RUT',t:'text',ph:'12.345.678-5'},{k:'tipo',l:'Qué te vende',t:'select',o:['Café verde','Tostaduría','Envases y etiquetas','Insumos','Transporte','Servicios','Otros']},{k:'contacto',l:'Persona de contacto',t:'text'},{k:'telefono',l:'Teléfono',t:'text'},{k:'email',l:'Correo',t:'text'},{k:'pagoCond',l:'Condición de pago',t:'select',o:['Contado','15 días','30 días','60 días']},{k:'notas',l:'Notas',t:'textarea',w:1}],
+ tueste: [{k:'o',l:'Café',t:'select',req:1,o:() => S.inv.filter(i => i.unidad !== 'u').map(i => [i.id, i.nombre])},{k:'fecha',l:'Fecha de tueste',t:'date',req:1},{k:'lote',l:'Lote',t:'text',req:1},{k:'proveedorId',l:'Proveedor del café verde',t:'select',o:() => [['', '—'], ...S.proveedores.map(p => [p.id, p.nombre])]},{k:'verdeKg',l:'Café verde (kg)',t:'number',step:'0.01',req:1},{k:'tostadoKg',l:'Café tostado resultante (kg)',t:'number',step:'0.01',req:1},{k:'precioVerde',l:'Precio del café verde por kg (sin IVA)',t:'money'},{k:'costoTueste',l:'Costo del tueste, total (sin IVA)',t:'money',h:'Tostaduría, gas o maquila'},{k:'nota',l:'Notas del tueste',t:'textarea',w:1,ph:'Perfil, temperatura, observaciones…'}],
  clientes: [{k:'tipo',l:'Tipo de cliente',t:'select',o:['Empresa','Persona']},{k:'nombre',l:'Nombre o nombre de fantasía',t:'text',req:1,ph:'Ej: Cantera Café, María Pérez'},{k:'razon',l:'Razón social',t:'text',e:1,er:1,h:'Tal como aparece en el SII'},{k:'rut',l:'RUT',t:'text',er:1,ph:'12.345.678-5',h:'Se valida el dígito verificador'},{k:'giro',l:'Giro',t:'text',e:1,er:1},{k:'contactoNombre',l:'Persona de contacto',t:'text',e:1},{k:'telefono',l:'Teléfono',t:'text'},{k:'email',l:'Correo',t:'text'},{k:'direccion',l:'Dirección',t:'text',w:1,er:1},{k:'comuna',l:'Comuna',t:'text',er:1},{k:'ciudad',l:'Ciudad o región',t:'text'},{k:'doc',l:'Documento habitual',t:'select',o:['Boleta','Factura','Sin documento']},{k:'pagoCond',l:'Condición de pago',t:'select',o:['Contado','Transferencia al recibir','15 días','30 días']},{k:'canal',l:'Canal habitual',t:'select',o:CANAL},{k:'envio',l:'Entrega habitual',t:'select',o:['Retiro en Cantera Café','Blue Express','Despacho propio','Courier','Mercado Envíos','En evento / carro']},{k:'notas',l:'Notas',t:'textarea',w:1}],
  inv: [{k:'nombre',l:'Café o producto',t:'text',req:1,w:1,ph:'Ej: Bolivia Karanavi'},{k:'unidad',l:'Se controla en',t:'select',o:[['g','Kilos (café a granel)'],['u','Unidades (cajas, accesorios)']]},{k:'minimo',l:'Stock mínimo',t:'number',step:'0.1',h:'En kg, o en unidades. Bajo esto te avisa.'},{k:'costo',l:'Costo por kg o por unidad',t:'money'},{k:'notas',l:'Notas',t:'textarea',w:1}],
  movs: [{k:'o',l:'Café o producto',t:'select',req:1,o:() => S.inv.map(i => [i.id, i.nombre])},{k:'tipo',l:'Movimiento',t:'select',o:['Entrada (tostado o compra)','Merma','Conteo físico']},{k:'cant',l:'Cantidad',t:'number',step:'0.001',req:1,h:'En kg para café (0,25 = 250 g). En conteo físico, lo que hay en total.'},{k:'fecha',l:'Fecha',t:'date',req:1},{k:'nota',l:'Nota',t:'text',w:1,ph:'Ej: tueste lote 12, proveedor…'}],
@@ -43,11 +46,11 @@ const F = {
 };
 // En pedidos que vienen de la web solo se editan los datos de gestión; el resto lo manda WooCommerce.
 const WOO_EDIT = ['entrega','entregaFecha','envio','courier','costoEnvio','doc','folio','notas','abono','pago','medio','blueOs'];
-const TIT = {pedidos:'pedido', gastos:'gasto', eventos:'evento', iva:'pago de IVA (F29)', inv:'café o producto', clientes:'cliente', movs:'movimiento de inventario'};
-const VIEWS = ['dashboard','pedidos','clientes','inventario','envios','eventos','gastos','iva'];
+const TIT = {pedidos:'pedido', gastos:'gasto', eventos:'evento', iva:'pago de IVA (F29)', inv:'café o producto', clientes:'cliente', proveedores:'proveedor', tueste:'tueste', movs:'movimiento de inventario'};
+const VIEWS = ['dashboard','pedidos','clientes','inventario','envios','eventos','gastos','proveedores','iva','ajustes'];
 
 let lastSig = '', ready = false, month = today().slice(0, 7), view = 'resumen', pf = 'abiertos', q = '', cur = null, delArm = false, lastOk = null, polling = false;
-let S = {pedidos: [], gastos: [], eventos: [], iva: [], clientes: [], inv: [], movs: [], recetas: {}, catalogo: [], cfg: {}};
+let S = {pedidos: [], gastos: [], eventos: [], iva: [], clientes: [], proveedores: [], ajustes: [], inv: [], movs: [], recetas: {}, catalogo: [], cfg: {}};
 let knownWoo = null; const fresh = new Set();
 
 /* ---------- Estructura ---------- */
@@ -55,7 +58,7 @@ root.innerHTML = `
 <header class="top"><div class="wrap"><div class="bar0">
  <div class="brand">${CFG.logo ? `<img src="${esc(CFG.logo)}" alt="Tabi Coffee" width="65" height="42">` : 'Tabi Coffee'}<span>Gestión</span><span class="live off" id="live"><i></i><span>Conectando…</span></span></div>
  <div class="acts"><button type="button" class="btn" data-new="eventos">+ Evento</button><button type="button" class="btn" data-new="gastos">+ Gasto</button><button type="button" class="btn pri" data-new="pedidos">+ Pedido</button></div></div>
- <nav id="tnav"><a href="#dashboard">Dashboard</a><a href="#pedidos">Pedidos</a><a href="#clientes">Clientes</a><a href="#inventario">Inventario</a><a href="#envios">Envíos Blue Express</a><a href="#eventos">Calendario</a><a href="#gastos">Gastos</a><a href="#iva">Documentos e IVA</a></nav>
+ <nav id="tnav"><a href="#dashboard">Dashboard</a><a href="#pedidos">Pedidos</a><a href="#clientes">Clientes</a><a href="#inventario">Inventario</a><a href="#envios">Envíos</a><a href="#eventos">Calendario</a><a href="#gastos">Gastos</a><a href="#proveedores">Proveedores</a><a href="#iva">IVA</a><a href="#ajustes">Ajustes</a></nav>
  <div id="st" role="status"></div>
 </div></header>
 <main><div class="wrap" id="tmain"></div></main>
@@ -76,7 +79,7 @@ async function load(manual) {
  try {
   const d = await api('GET', 'data');
   const sig = JSON.stringify(d); const changed = sig !== lastSig; lastSig = sig;
-  S = {pedidos: d.pedidos || [], gastos: d.gastos || [], eventos: d.eventos || [], iva: d.iva || [], clientes: d.clientes || [], inv: d.inv || [], movs: d.movs || [], recetas: d.recetas || {}, catalogo: d.catalogo || [], cfg: d.cfg || {}};
+  S = {pedidos: d.pedidos || [], gastos: d.gastos || [], eventos: d.eventos || [], iva: d.iva || [], clientes: d.clientes || [], proveedores: d.proveedores || [], ajustes: d.ajustes || [], inv: d.inv || [], movs: d.movs || [], recetas: d.recetas || {}, catalogo: d.catalogo || [], cfg: d.cfg || {}};
   const woo = S.pedidos.filter(p => p.woo).map(p => p.id);
   if (knownWoo) {
    const nuevos = S.pedidos.filter(p => p.woo && !knownWoo.has(p.id));
@@ -220,6 +223,13 @@ function vDashboard() {
   if (l.mol) mO[l.mol] = (mO[l.mol] || 0) + q;
   Object.entries(consumoLinea(l, VMx)).forEach(([o, c]) => { const i = invOf(o); if (i && i.unidad !== 'u') oO[i.nombre] = (oO[i.nombre] || 0) + c; });
  }));
+ // Margen bruto por formato (sin IVA)
+ const mg = {}; let mV = 0, mC = 0, mN = 0;
+ m.P.forEach(p => { const cp = costoPedido(p, VMx); if (cp === null) return; mN++; mV += (p.total || 0) / 1.19; mC += cp;
+  (p.items || []).forEach(l => { const info = VMx[l.pid] || {}, r = S.recetas && info.p ? S.recetas[info.p] : null, g = l.g || info.g || 0;
+   const k = r && r.t === 'pack' ? 'Packs' : r && r.t === 'unidad' ? (r.a || l.n) : g ? sizeL(g) : 'Otros';
+   const c = costoLinea(l, VMx) || 0; mg[k] = mg[k] || {u: 0, v: 0, c: 0}; mg[k].u += Number(l.q) || 0; mg[k].v += (l.t || 0) / 1.19; mg[k].c += c; }); });
+ const margenes = Object.entries(mg).sort((a, b) => b[1].v - a[1].v);
  const formatos = Object.entries(fO).sort((a, b) => b[1].v - a[1].v).map(([l, o]) => ({l, v: o.v, s: o.kg ? fmtQ(o.kg, 'g') : ''}));
  const moliendas = Object.entries(mO).sort((a, b) => b[1] - a[1]).map(([l, v]) => ({l, v}));
  const origenes = Object.entries(oO).sort((a, b) => b[1] - a[1]).map(([l, v]) => ({l, v}));
@@ -264,6 +274,7 @@ function vDashboard() {
  <section class="dcard"><h3>Ventas por canal</h3>${hbars(canal)}</section>
  <section class="dcard"><h3>Productos más vendidos <span class="mut sm">(tienda web)</span></h3>${hbars(prod, {vacio: 'Sin ventas web con detalle de productos en este período.'})}</section>
  <section class="dcard"><h3>Formatos más vendidos</h3>${hbars(formatos, {fmt: n => n + (n === 1 ? ' unidad' : ' unidades'), lab: 'Unidades', vacio: 'Sin productos registrados en este período.'})}${moliendas.length ? `<h3 style="margin-top:18px">Moliendas</h3>${hbars(moliendas, {fmt: n => n + (n === 1 ? ' bolsa' : ' bolsas'), lab: 'Bolsas'})}` : ''}</section>
+ <section class="dcard"><h3>Margen bruto por formato</h3>${margenes.length ? `<p class="sm mut" style="margin:0 0 10px">Margen del período: <b>${mV ? Math.round((mV - mC) / mV * 100) : 0} %</b> (${clp(mV - mC)} sin IVA) · calculado sobre ${mN} de ${m.n} pedidos que tienen productos y costos.</p><table><thead><tr><th>Formato</th><th class="num">Unidades</th><th class="num">Venta neta</th><th class="num">Costo</th><th class="num">Margen</th></tr></thead><tbody>${margenes.map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num">${x.u}</td><td class="num">${clp(x.v)}</td><td class="num">${clp(x.c)}</td><td class="num"><b>${x.v ? Math.round((x.v - x.c) / x.v * 100) : 0} %</b></td></tr>`).join('')}</tbody></table>` : empty('Para ver el margen, registra el costo por kg de cada café (Inventario, o con un tueste) y los costos de envase en Ajustes.')}</section>
  <section class="dcard"><h3>Café vendido por origen</h3>${hbars(origenes, {fmt: n => fmtQ(n, 'g'), lab: 'Café', vacio: 'Configura en Inventario qué café descuenta cada producto para ver esto.'})}</section>
  <section class="dcard"><h3>Gastos por categoría</h3>${hbars(gcat, {c: C_G, vacio: 'Sin gastos registrados en este período.'})}</section>
  <section class="dcard"><h3>Cómo pagan</h3>${hbars(medio)}<h3 style="margin-top:18px">Cómo reciben</h3>${hbars(forma, {fmt: n => n + (n === 1 ? ' pedido' : ' pedidos'), lab: 'Pedidos'})}</section>
@@ -343,13 +354,13 @@ function pedList() {
  else if (pf === 'cobrar') L = L.filter(p => p.entrega !== 'Cancelado' && saldo(p) > 0);
  else if (pf === 'web') L = L.filter(p => p.woo);
  else if (pf === 'mes') L = L.filter(p => ym(p.fecha) === month);
- if (q) { const s = q.toLowerCase(); L = L.filter(p => [p.cliente, p.detalle, p.contacto, p.telefono, p.email, p.folio, p.courier, p.canal, p.numero].join(' ').toLowerCase().includes(s)); }
+ if (q) { const s = q.toLowerCase(); L = L.filter(p => [p.num, p.cliente, p.detalle, p.contacto, p.telefono, p.email, p.folio, p.courier, p.canal, p.numero].join(' ').toLowerCase().includes(s)); }
  return L.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.creado || 0) - (a.creado || 0));
 }
 function pedTable() {
  const L = pedList(); pedTable.last = L;
  if (!L.length) return empty(q ? 'Sin resultados para esa búsqueda.' : 'No hay pedidos en esta vista.');
- return `<table class="stack"><thead><tr><th>Fecha</th><th>Cliente</th><th>Canal</th><th class="num">Total</th><th>Pago</th><th>Entrega</th><th>Documento</th></tr></thead><tbody>${L.map(p => `<tr class="${fresh.has(p.id) ? 'nuevo' : ''}" data-edit="pedidos:${esc(p.id)}"><td>${fD(p.fecha)}</td><td><strong>${esc(p.cliente)}</strong>${p.clienteRazon ? `<small>${esc(p.clienteRazon)}${p.clienteRut ? ' · ' + esc(p.clienteRut) : ''}</small>` : ''}<small>${esc(p.detalle || '')}</small></td><td>${p.woo ? pill('Web #' + p.numero, 'web') + `<small>${esc(p.wooStatus || '')}</small>` : esc(p.canal || '')}<small>${esc(p.envio || '')}${p.courier ? ' · ' + esc(p.courier) : ''}${p.blueOs ? ' · OS ' + esc(p.blueOs) + (p.blue && p.blue.estado ? ' (' + esc(p.blue.estado) + ')' : '') : ''}</small></td><td class="num">${clp(p.total)}${saldo(p) && p.abono ? `<small>debe ${clp(saldo(p))}</small>` : ''}</td><td>${pagoPill(p)}</td><td><select data-ent="${esc(p.id)}" aria-label="Estado de entrega">${ENT.map(o => `<option${o === (p.entrega || 'Por preparar') ? ' selected' : ''}>${o}</option>`).join('')}</select></td><td>${docPill(p)}</td></tr>`).join('')}</tbody></table>`;
+ return `<table class="stack"><thead><tr><th>Fecha</th><th>Cliente</th><th>Canal</th><th class="num">Total</th><th>Pago</th><th>Entrega</th><th>Documento</th></tr></thead><tbody>${L.map(p => `<tr class="${fresh.has(p.id) ? 'nuevo' : ''}" data-edit="pedidos:${esc(p.id)}"><td>${fD(p.fecha)}<small>${esc(p.num || '')}</small></td><td><strong>${esc(p.cliente)}</strong>${p.clienteRazon ? `<small>${esc(p.clienteRazon)}${p.clienteRut ? ' · ' + esc(p.clienteRut) : ''}</small>` : ''}<small>${esc(p.detalle || '')}</small></td><td>${p.woo ? pill('Web #' + p.numero, 'web') + `<small>${esc(p.wooStatus || '')}</small>` : esc(p.canal || '')}<small>${esc(p.envio || '')}${p.courier ? ' · ' + esc(p.courier) : ''}${p.blueOs ? ' · OS ' + esc(p.blueOs) + (p.blue && p.blue.estado ? ' (' + esc(p.blue.estado) + ')' : '') : ''}</small></td><td class="num">${clp(p.total)}${saldo(p) && p.abono ? `<small>debe ${clp(saldo(p))}</small>` : ''}</td><td>${pagoPill(p)}</td><td><select data-ent="${esc(p.id)}" aria-label="Estado de entrega">${ENT.map(o => `<option${o === (p.entrega || 'Por preparar') ? ' selected' : ''}>${o}</option>`).join('')}</select></td><td>${docPill(p)}</td></tr>`).join('')}</tbody></table>`;
 }
 function vPedidos() {
  const fl = [['abiertos','Por entregar'],['cobrar','Por cobrar'],['web','Solo web'],['mes','Mes: ' + mLabel(month)],['todos','Todos']];
@@ -428,7 +439,7 @@ function vEventos() {
  <div class="filt"><span class="sm mut">Toca un día para agendar. Confirmados y realizados del mes: ${conf.length} · ${clp(sum(conf, 'monto'))} cotizados · ${clp(sum(conf, 'abono'))} en abonos</span><span style="margin-left:auto"></span><button type="button" class="btn" data-export="eve">Exportar CSV</button></div>
  <div class="cal">${cells}</div>
  <h3>Eventos de ${esc(mLabel(month))}</h3>
- ${L.length ? `<table class="stack"><thead><tr><th>Fecha</th><th>Evento</th><th>Estado</th><th class="num">Cotizado</th><th class="num">Abono</th><th>Café estimado</th><th></th></tr></thead><tbody>${L.map(e => `<tr data-edit="eventos:${esc(e.id)}"><td>${fD(e.fecha)}<small>${esc([e.hora, e.horaFin].filter(Boolean).join('–'))}</small></td><td><strong>${esc(e.nombre)}</strong><small>${esc([e.cliente, e.lugar].filter(Boolean).join(' · '))}</small></td><td>${pill(e.estado, e.estado === 'Confirmado' ? 'p-ok' : e.estado === 'Cancelado' ? 'p-x' : e.estado === 'Cotizado' ? 'p-w' : '')}</td><td class="num">${e.monto ? clp(e.monto) : '—'}</td><td class="num">${e.abono ? clp(e.abono) : '—'}</td><td>${e.personas ? `≈ ${(Math.ceil(e.personas / 45 * 10) / 10).toLocaleString('es-CL')} kg<small>${esc(e.personas)} espressos de 20 g</small>` : ''}</td><td>${e.estado === 'Confirmado' || e.estado === 'Realizado' ? `<button type="button" class="btn" data-venta="${esc(e.id)}">Registrar venta</button>` : ''}</td></tr>`).join('')}</tbody></table>` : empty('Sin eventos este mes.')}`;
+ ${L.length ? `<table class="stack"><thead><tr><th>Fecha</th><th>Evento</th><th>Estado</th><th class="num">Cotizado</th><th class="num">Abono</th><th class="num">Resultado</th><th>Café estimado</th><th></th></tr></thead><tbody>${L.map(e => `<tr data-edit="eventos:${esc(e.id)}"><td>${fD(e.fecha)}<small>${esc([e.hora, e.horaFin].filter(Boolean).join('–'))}</small></td><td><strong>${esc(e.nombre)}</strong><small>${esc([e.cliente, e.lugar].filter(Boolean).join(' · '))}</small></td><td>${pill(e.estado, e.estado === 'Confirmado' ? 'p-ok' : e.estado === 'Cancelado' ? 'p-x' : e.estado === 'Cotizado' ? 'p-w' : '')}</td><td class="num">${e.monto ? clp(e.monto) : '—'}</td><td class="num">${e.abono ? clp(e.abono) : '—'}</td><td class="num">${(() => { const r = resultadoEvento(e); return r.tiene ? `<span class="${r.res < 0 ? 'neg' : ''}">${clp(r.res)}</span>` : '—'; })()}</td><td>${e.personas ? `≈ ${(Math.ceil(e.personas / 45 * 10) / 10).toLocaleString('es-CL')} kg<small>${esc(e.personas)} espressos de 20 g</small>` : ''}</td><td>${e.estado === 'Confirmado' || e.estado === 'Realizado' ? `<button type="button" class="btn" data-venta="${esc(e.id)}">Registrar venta</button>` : ''}</td></tr>`).join('')}</tbody></table>` : empty('Sin eventos este mes.')}`;
 }
 
 /* ---------- Gastos ---------- */
@@ -472,8 +483,160 @@ function vIva() {
 function render() {
  const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : 'dashboard';
  root.querySelectorAll('#tnav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + view));
- main.innerHTML = {dashboard: vDashboard, pedidos: vPedidos, clientes: vClientes, inventario: vInventario, envios: vEnvios, eventos: vEventos, gastos: vGastos, iva: vIva}[view]();
+ main.innerHTML = {dashboard: vDashboard, pedidos: vPedidos, clientes: vClientes, inventario: vInventario, envios: vEnvios, eventos: vEventos, gastos: vGastos, proveedores: vProveedores, iva: vIva, ajustes: vAjustes}[view]();
  hideTip(); dash();
+}
+
+/* ---------- Costos, margen, tuestes, lotes ---------- */
+const AJ = id => S.ajustes.find(a => a.id === id) || {};
+const CST = () => ({env250: 0, env500: 0, env1000: 0, envPack: 0, etiqueta: 0, frescuraDias: 30, ...AJ('costos')});
+// Costo (sin IVA) de una línea: café usado × costo por kg + envase y etiqueta según formato. null si no se puede calcular.
+function costoLinea(l, VM) {
+ const info = VM[l.pid]; const r = info && S.recetas ? S.recetas[info.p] : null;
+ if (!r || !r.t || r.t === 'no') return null;
+ const c = CST(), q = Number(l.q) || 0; let t = 0;
+ Object.entries(consumoLinea(l, VM)).forEach(([o, n]) => { const i = invOf(o) || {}; t += i.unidad === 'u' ? n * (Number(i.costo) || 0) : n / 1000 * (Number(i.costo) || 0); });
+ if (r.t === 'pack') t += (Number(c.envPack) || 0) * q;
+ else if (r.t === 'origen') { const g = info.g || l.g || 0; t += ((Number(c['env' + g]) || 0) + (Number(c.etiqueta) || 0)) * q; }
+ return t;
+}
+function costoPedido(p, VM) {
+ if (!p.items || !p.items.length) return null; let t = 0;
+ for (const l of p.items) { const c = costoLinea(l, VM); if (c === null) return null; t += c; }
+ return t;
+}
+const pnum = p => p.num || (p.woo ? 'Web #' + p.numero : '');
+
+// Lotes por café (primero en entrar, primero en salir)
+function lotesDe(o) {
+ const M = S.movs.filter(m => m.o === o).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '') || (a.upd || 0) - (b.upd || 0));
+ const fila = [], alloc = {};
+ M.forEach(m => {
+  const q = Number(m.q) || 0;
+  if (q > 0) fila.push({lote: m.lote || (m.tipo === 'Tueste' ? 'Tueste ' + fD(m.fecha) : 'Sin lote'), fecha: m.fecha, q});
+  else { let r = -q; const usados = []; while (r > 0.0001 && fila.length) { const f = fila[0], u = Math.min(f.q, r); f.q -= u; r -= u; if (!usados.includes(f.lote)) usados.push(f.lote); if (f.q <= 0.0001) fila.shift(); } alloc[m.ref || m.id] = usados; }
+ });
+ return {rest: fila.filter(f => f.q > 0.0001), alloc};
+}
+function lotesPedido(ref) { const out = []; S.inv.forEach(i => { const a = lotesDe(i.id).alloc[ref]; if (a && a.length) out.push(i.nombre + ': ' + a.join(', ')); }); return out; }
+const diasDesde = f => f ? Math.floor((pDate(today()) - pDate(f)) / 864e5) : null;
+function nextLote() { const n = S.movs.filter(m => m.tipo === 'Tueste').length + 1; return 'L-' + today().slice(2, 4) + today().slice(5, 7) + '-' + String(n).padStart(2, '0'); }
+
+/* ---------- Proveedores ---------- */
+const provOf = id => S.proveedores.find(p => p.id === id);
+const provPorNombre = n => S.proveedores.find(p => norm(p.nombre) === norm(n));
+function provStats() {
+ const st = {}, d365 = addD(today(), -364);
+ S.gastos.forEach(g => { const id = g.proveedorId || (provPorNombre(g.proveedor) || {}).id; if (!id) return; const s = st[id] = st[id] || {anio: 0, n: 0, deuda: 0, vencido: 0, u: ''}; if (g.fecha >= d365) s.anio += g.total || 0; s.n++; if ((g.fecha || '') > s.u) s.u = g.fecha; if (g.estado === 'Por pagar') { s.deuda += g.total || 0; if (g.vence && g.vence < today()) s.vencido += g.total || 0; } });
+ return st;
+}
+function vProveedores() {
+ const st = provStats(), pp = S.gastos.filter(g => g.estado === 'Por pagar').sort((a, b) => (a.vence || '9999').localeCompare(b.vence || '9999'));
+ const venc = pp.filter(g => g.vence && g.vence < today());
+ return `<div class="vh"><h2>Proveedores</h2><div class="mnav"><button type="button" class="btn" data-new="gastos">+ Compra o gasto</button><button type="button" class="btn pri" data-new="proveedores">+ Proveedor</button></div></div>
+ <div class="kpis"><div class="kpi"><span class="sm">Proveedores</span><b>${S.proveedores.length}</b><span class="sm">registrados</span></div>
+ <div class="kpi"><span class="sm">Por pagar</span><b class="${pp.length ? 'neg' : ''}">${clp(sum(pp, 'total'))}</b><span class="sm">${pp.length} documentos</span></div>
+ <div class="kpi"><span class="sm">Vencido</span><b class="${venc.length ? 'neg' : ''}">${clp(sum(venc, 'total'))}</b><span class="sm">${venc.length ? venc.length + ' atrasados' : 'nada atrasado'}</span></div>
+ <div class="kpi"><span class="sm">Comprado últimos 12 meses</span><b>${clp(Object.values(st).reduce((a, s) => a + s.anio, 0))}</b><span class="sm">a proveedores registrados</span></div></div>
+ ${pp.length ? `<h3>Cuentas por pagar</h3><table class="stack"><thead><tr><th>Vence</th><th>Proveedor</th><th>Detalle</th><th>Documento</th><th class="num">Monto</th></tr></thead><tbody>${pp.map(g => `<tr data-edit="gastos:${esc(g.id)}"><td>${g.vence ? fD(g.vence) + (g.vence < today() ? ' ' + pill('Vencido', 'p-w') : '') : '—'}</td><td><strong>${esc(g.proveedor || '')}</strong></td><td>${esc(g.detalle || g.cat || '')}</td><td>${esc(g.doc || '')} ${esc(g.folio || '')}</td><td class="num">${clp(g.total)}</td></tr>`).join('')}</tbody></table>` : ''}
+ <h3 style="margin-top:28px">Todos los proveedores</h3>
+ ${S.proveedores.length ? `<table class="stack"><thead><tr><th>Proveedor</th><th>Tipo</th><th>Contacto</th><th class="num">Compras 12 meses</th><th class="num">Por pagar</th><th class="num">Última compra</th></tr></thead><tbody>${[...S.proveedores].sort((a, b) => ((st[b.id] || {}).anio || 0) - ((st[a.id] || {}).anio || 0)).map(p => { const s = st[p.id] || {}; return `<tr data-edit="proveedores:${esc(p.id)}"><td><strong>${esc(p.nombre)}</strong>${p.rut ? `<small>${esc(p.rut)}</small>` : ''}</td><td>${esc(p.tipo || '')}</td><td>${esc(p.telefono || '')}<small>${esc(p.email || '')}</small></td><td class="num">${clp(s.anio || 0)}</td><td class="num ${s.deuda ? 'neg' : ''}">${s.deuda ? clp(s.deuda) : '—'}</td><td class="num">${s.u ? fD(s.u) : '—'}</td></tr>`; }).join('')}</tbody></table>` : empty('Todavía no hay proveedores. Agrega el de café verde, la tostaduría, envases y etiquetas.')}`;
+}
+function provHistory(p) {
+ const L = S.gastos.filter(g => g.proveedorId === p.id || (!g.proveedorId && norm(g.proveedor) === norm(p.nombre))).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+ return `<div class="fld w hist"><span>Historial de compras</span>${L.slice(0, 12).map(g => `<div class="hrow"><span>${fD(g.fecha)}</span><span>${esc(g.detalle || g.cat || '')}${g.cantidad ? ' · ' + esc(String(g.cantidad).replace('.', ',')) + ' ' + esc(g.unidadCant || '') + ' · ' + clp((g.total || 0) / g.cantidad) + ' por ' + esc((g.unidadCant || 'u').replace(/s$/, '')) : ''}</span><b>${clp(g.total)}</b></div>`).join('') || '<span class="sm mut">Sin compras registradas.</span>'}</div>`;
+}
+
+/* ---------- Checklist de eventos ---------- */
+const CHECK_BASE = ['Café en grano', 'Leche', 'Leche vegetal', 'Vasos', 'Tapas', 'Endulzantes', 'Revolvedores', 'Servilletas', 'Molino', 'Máquina espresso', 'Agua y bidones', 'Generador o alargadores', 'Mesón y mantel', 'POS / SumUp', 'Carta o pizarra'];
+function checkRows(v) {
+ const base = String(AJ('costos').checklist || '').split('\n').map(x => x.trim()).filter(Boolean);
+ return v && v.length ? v : (base.length ? base : CHECK_BASE).map(i => ({i, c: '', ok: false}));
+}
+function checkHTML(rows) {
+ return `<div class="ck">${rows.map((r, n) => `<div class="ckr"><input type="checkbox" data-ck="ok" ${r.ok ? 'checked' : ''} aria-label="Listo"><input data-ck="i" value="${esc(r.i)}" aria-label="Ítem"><input data-ck="c" value="${esc(r.c)}" placeholder="Cantidad" aria-label="Cantidad"><button type="button" class="btn ic" data-ckx aria-label="Quitar">×</button></div>`).join('')}<button type="button" class="btn" data-ckadd>+ Ítem</button></div>`;
+}
+function readCheck() { return [...$('#fields').querySelectorAll('.ckr')].map(r => ({ok: r.querySelector('[data-ck=ok]').checked, i: r.querySelector('[data-ck=i]').value.trim(), c: r.querySelector('[data-ck=c]').value.trim()})).filter(x => x.i); }
+function resultadoEvento(e) {
+ const i = invOf(e.cafeO) || {}, cafe = (Number(e.cafeKg) || 0) * (Number(i.costo) || 0);
+ const costos = cafe + (e.cLeche || 0) + (e.cInsumos || 0) + (e.cTransporte || 0) + (e.cPersonal || 0);
+ const ingreso = e.cobrado || e.monto || 0;
+ return {ingreso, costos, res: ingreso / 1.19 - costos, tiene: !!(e.cobrado || costos)};
+}
+
+/* ---------- Ajustes ---------- */
+const AJ_F = [{k:'env250',l:'Envase bolsa 250 g (sin IVA)',t:'money'},{k:'env500',l:'Envase bolsa 500 g (sin IVA)',t:'money'},{k:'env1000',l:'Envase bolsa 1 kg (sin IVA)',t:'money'},{k:'envPack',l:'Caja o envase de pack (sin IVA)',t:'money'},{k:'etiqueta',l:'Etiqueta por bolsa (sin IVA)',t:'money'},{k:'frescuraDias',l:'Avisar cuando un café lleve más de (días tostado)',t:'number'},{k:'reporteOn',l:'Reporte mensual por correo',t:'select',o:[['1','Activado'],['','Desactivado']]},{k:'reporteEmail',l:'Correo para el reporte',t:'text',ph:'Si lo dejas vacío, va al correo del sitio'},{k:'checklist',l:'Checklist base de eventos (un ítem por línea)',t:'textarea',w:1}];
+let respCfg = null;
+function vAjustes() {
+ if (!respCfg && !vAjustes.f) { vAjustes.f = 1; api('GET', 'respaldo').then(c => { respCfg = c; if (view === 'ajustes') render(); }).catch(() => {}); }
+ const c = CST(), r = respCfg;
+ return `<div class="vh"><h2>Ajustes</h2></div>
+ <div class="cols">
+ <section class="card"><h3>Costos de empaque</h3><p class="sm mut">Con esto y el costo por kilo de cada café, el ERP calcula el margen de cada producto y pedido.</p><div class="mini"><div><b>${clp(c.env250)}</b><span>bolsa 250 g</span></div><div><b>${clp(c.env500)}</b><span>bolsa 500 g</span></div><div><b>${clp(c.env1000)}</b><span>bolsa 1 kg</span></div><div><b>${clp(c.etiqueta)}</b><span>etiqueta</span></div></div><button type="button" class="btn pri" data-aj>Editar costos y reporte</button></section>
+ <section class="card"><h3>Reporte mensual</h3><p class="sm mut">${c.reporteOn ? 'Activado: el día 1 de cada mes llega a ' + esc(c.reporteEmail || 'el correo del sitio') + ' el resumen del mes anterior.' : 'Desactivado. Actívalo en “Editar costos y reporte”.'}</p><div class="filt"><button type="button" class="btn" data-rep="ver">Ver reporte del mes pasado</button><button type="button" class="btn" data-rep="env">Enviármelo ahora</button></div></section>
+ <section class="card"><h3>Respaldo en GitHub</h3><p class="sm mut">${r ? (r.activo && r.tieneToken ? 'Activado: cada semana se guarda una copia completa en ' + esc(r.repo) + '.' : 'Todavía no está activo.') + (r.ultimo ? ' Último: ' + esc(r.ultimo) + ' · ' + esc(r.resultado) : '') : 'Cargando…'}</p><div class="filt"><button type="button" class="btn pri" data-resp="cfg">Configurar</button><button type="button" class="btn" data-resp="ya">Respaldar ahora</button></div></section>
+ <section class="card"><h3>Blue Express</h3><p class="sm mut">Credenciales de la API, origen del retiro y pesos por formato.</p><button type="button" class="btn" data-bluecfg>Ajustes Blue Express</button></section>
+ </div>`;
+}
+const RESP_F = [{k:'repo',l:'Repositorio privado (usuario/nombre)',t:'text',w:1,ph:'Juaco20/tabi-erp-respaldos'},{k:'activo',l:'Respaldo semanal',t:'select',o:[['1','Activado'],['','Desactivado']]}];
+async function openResp() {
+ try { respCfg = await api('GET', 'respaldo'); } catch (e) { toast('No se pudo cargar'); return; }
+ cur = {col: 'respcfg'}; $('#dt').textContent = 'Respaldo en GitHub';
+ $('#dsub').textContent = 'Usa un repositorio PRIVADO: el respaldo incluye datos de clientes. El token se guarda en tu WordPress y no se vuelve a mostrar.';
+ $('#fields').innerHTML = RESP_F.map(f => field(f, f.k === 'activo' ? (respCfg.activo ? '1' : '') : respCfg[f.k], false)).join('') + `<label class="fld w" for="tf_token"><span>Token de GitHub (permiso Contents: lectura y escritura, solo ese repositorio)</span><input id="tf_token" name="token" type="password" autocomplete="new-password" placeholder="${respCfg.tieneToken ? 'Guardado' : 'Sin configurar'}"></label>`;
+ $('#del').hidden = true; dlg.showModal();
+}
+async function saveResp() {
+ const E = frm.elements, o = {repo: E.repo.value.trim(), activo: E.activo.value === '1', token: E.token.value.trim()};
+ dlg.close();
+ try { respCfg = await api('POST', 'respaldo', o); toast('Respaldo configurado'); render(); } catch (e) { toast('No se pudo guardar'); }
+}
+async function verReporte() {
+ const d = pDate(today().slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 1); const mes = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+ let r; try { r = await api('GET', 'reporte?mes=' + mes); } catch (e) { toast('No se pudo generar'); return; }
+ cur = {col: 'reporte'}; $('#dt').textContent = 'Reporte de ' + mLabel(mes); $('#dsub').textContent = 'Así llega a tu correo.';
+ $('#fields').innerHTML = `<div class="w rep"></div>`; const fr = document.createElement('iframe'); fr.setAttribute('sandbox', ''); fr.srcdoc = r.html; fr.style.cssText = 'width:100%;height:60vh;border:0'; $('#fields .rep').appendChild(fr);
+ $('#del').hidden = true; dlg.showModal();
+}
+
+// Vista previa del tueste: merma y costo por kg
+function tuestePrev() {
+ const E = frm.elements; if (!E.verdeKg) return;
+ const v = Number(E.verdeKg.value) || 0, t = Number(E.tostadoKg.value) || 0, pv = parseInt((E.precioVerde.value || '').replace(/\D/g, ''), 10) || 0, ct = parseInt((E.costoTueste.value || '').replace(/\D/g, ''), 10) || 0;
+ const merma = v && t ? (1 - t / v) * 100 : null, ckg = t ? (v * pv + ct) / t : null;
+ $('#dsub').textContent = merma === null ? 'Ingresa los kilos de café verde y tostado para ver la merma y el costo por kilo.' : `Merma: ${merma.toLocaleString('es-CL', {maximumFractionDigits: 1})} % · Costo del café tostado: ${ckg ? clp(ckg) + ' por kg (sin IVA)' : '—'}`;
+}
+async function saveTueste(o) {
+ const v = Number(o.verdeKg) || 0, t = Number(o.tostadoKg) || 0;
+ if (!t || !v) { toast('Faltan los kilos de café verde y tostado'); return; }
+ const ckg = ((v * (o.precioVerde || 0)) + (o.costoTueste || 0)) / t;
+ const {id, rec} = cur; const nid = id || uid();
+ const mov = {...(rec || {creado: Date.now()}), ...o, q: Math.round(t * 1000), tipo: 'Tueste', merma: Math.round((1 - t / v) * 1000) / 10, costoKg: Math.round(ckg)}; delete mov.id;
+ dlg.close();
+ try {
+  await api('POST', 'item/movs/' + nid, mov);
+  if (!id && ckg) { // costo promedio ponderado del café en stock
+   const i = invOf(o.o); const s = Math.max(0, stockMap()[o.o] || 0), q = t * 1000, old = Number(i.costo) || 0;
+   const nuevo = s > 0 && old ? Math.round((s * old + q * ckg) / (s + q)) : Math.round(ckg);
+   const b = {...i}; delete b.id; b.costo = nuevo; await api('POST', 'item/inv/' + i.id, b);
+  }
+  toast('Tueste registrado'); load(true);
+ } catch (e) { toast('No se pudo guardar'); }
+}
+function openAj() {
+ cur = {col: 'aj'}; $('#dt').textContent = 'Costos y reporte';
+ $('#dsub').textContent = 'Costos sin IVA por unidad. El costo del café por kilo se toma de cada café en Inventario (se actualiza solo con cada tueste).';
+ const v = {...CST(), reporteOn: AJ('costos').reporteOn ? '1' : '', checklist: AJ('costos').checklist || CHECK_BASE.join('\n')};
+ $('#fields').innerHTML = AJ_F.map(f => field(f, v[f.k], false)).join('');
+ $('#del').hidden = true; dlg.showModal();
+}
+async function saveAj() {
+ const E = frm.elements, o = {...AJ('costos')}; delete o.id;
+ AJ_F.forEach(f => { const el = E[f.k]; o[f.k] = f.t === 'money' ? (parseInt(el.value.replace(/\D/g, ''), 10) || 0) : f.t === 'number' ? (Number(el.value) || 0) : el.value; });
+ o.reporteOn = o.reporteOn === '1';
+ if (o.reporteEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.reporteEmail)) { E.reporteEmail.focus(); toast('Revisa el correo'); return; }
+ dlg.close();
+ try { await api('POST', 'item/ajustes/costos', o); toast('Ajustes guardados'); load(true); } catch (e) { toast('No se pudo guardar'); }
 }
 
 /* ---------- Clientes ---------- */
@@ -569,7 +732,7 @@ function consumoLinea(l, VM) {
 }
 function vendido(desde) {
  const VM = vmap(), out = {};
- S.movs.filter(m => m.tipo === 'Venta' && m.fecha >= desde).forEach(m => { out[m.o] = (out[m.o] || 0) - Number(m.q || 0); });
+ S.movs.filter(m => (m.tipo === 'Venta' || m.tipo === 'Evento') && m.fecha >= desde).forEach(m => { out[m.o] = (out[m.o] || 0) - Number(m.q || 0); });
  return {out, VM};
 }
 
@@ -580,14 +743,16 @@ function vInventario() {
   const s = st[i.id] || 0, min = (Number(i.minimo) || 0) * (i.unidad === 'u' ? 1 : 1000), dia = (v30[i.id] || 0) / 30;
   const cob = dia > 0 ? Math.floor(s / dia) : null;
   const est = s <= 0 ? pill('Agotado', 'p-w') : min && s < min ? pill('Bajo el mínimo', 'p-w') : pill('Con stock', 'p-ok');
-  return `<tr data-edit="inv:${esc(i.id)}"><td><strong>${esc(i.nombre)}</strong>${i.notas ? `<small>${esc(i.notas)}</small>` : ''}</td><td class="num"><b class="${s <= 0 ? 'neg' : ''}">${fmtQ(s, i.unidad)}</b></td><td class="num">${min ? fmtQ(min, i.unidad) : '—'}</td><td class="num">${v30[i.id] ? fmtQ(v30[i.id], i.unidad) : '—'}</td><td class="num">${cob === null ? '—' : cob > 365 ? '+1 año' : cob + ' días'}</td><td>${est}</td><td><button type="button" class="btn" data-mov="${esc(i.id)}">+ Entrada</button> <button type="button" class="btn" data-mov="${esc(i.id)}" data-tipo="Conteo físico">Contar</button></td></tr>`;
+  const L = i.unidad === 'u' ? null : lotesDe(i.id).rest, viejo = L && L.length ? L[0] : null, dias = viejo ? diasDesde(viejo.fecha) : null, fr = CST().frescuraDias || 30;
+  const fresc = dias === null ? '—' : `${dias} días${dias > fr ? ' ' + pill('Revisar frescura', 'p-w') : ''}<small>${esc(viejo.lote)}</small>`;
+  return `<tr data-edit="inv:${esc(i.id)}"><td><strong>${esc(i.nombre)}</strong>${i.notas ? `<small>${esc(i.notas)}</small>` : ''}</td><td class="num"><b class="${s <= 0 ? 'neg' : ''}">${fmtQ(s, i.unidad)}</b></td><td class="num">${min ? fmtQ(min, i.unidad) : '—'}</td><td class="num">${v30[i.id] ? fmtQ(v30[i.id], i.unidad) : '—'}</td><td class="num">${i.costo ? clp(i.costo) : '—'}</td><td>${fresc}</td><td class="num">${cob === null ? '—' : cob > 365 ? '+1 año' : cob + ' días'}</td><td>${est}</td><td><button type="button" class="btn" data-mov="${esc(i.id)}">+ Entrada</button> <button type="button" class="btn" data-mov="${esc(i.id)}" data-tipo="Conteo físico">Contar</button></td></tr>`;
  };
  const g = S.inv.filter(i => i.unidad !== 'u'), totKg = g.reduce((a, i) => a + Math.max(0, st[i.id] || 0), 0);
  const bajos = S.inv.filter(i => { const s = st[i.id] || 0, min = (Number(i.minimo) || 0) * (i.unidad === 'u' ? 1 : 1000); return s <= 0 || (min && s < min); });
  const vend30 = g.reduce((a, i) => a + (v30[i.id] || 0), 0);
  const valor = S.inv.reduce((a, i) => a + Math.max(0, st[i.id] || 0) * (Number(i.costo) || 0) / (i.unidad === 'u' ? 1 : 1000), 0);
  const movs = [...S.movs].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.upd || 0) - (a.upd || 0)).slice(0, 30);
- return `<div class="vh"><h2>Inventario</h2><div class="mnav"><button type="button" class="btn" data-recetas>Productos de la tienda</button><button type="button" class="btn" data-new="inv">+ Café o producto</button><button type="button" class="btn pri" data-mov="">+ Entrada de café</button></div></div>
+ return `<div class="vh"><h2>Inventario</h2><div class="mnav"><button type="button" class="btn" data-recetas>Productos de la tienda</button><button type="button" class="btn" data-new="inv">+ Café o producto</button><button type="button" class="btn" data-mov="">+ Entrada o ajuste</button><button type="button" class="btn pri" data-tueste>+ Tueste</button></div></div>
  <div class="sync ${cfg.sync ? 'on' : ''}"><div><strong>${cfg.sync ? 'La tienda web usa este inventario' : 'La tienda web todavía no usa este inventario'}</strong><span class="sm">${cfg.sync ? 'Cuando un café no alcanza para una bolsa, esa opción aparece agotada en tabicoffee.cl. Al registrar una entrada vuelve a estar disponible.' : 'Primero registra el stock real de cada café con “Contar”. Después activa la conexión: si la activas con el stock en cero, la tienda mostrará todo agotado.'}</span></div><button type="button" class="btn${cfg.sync ? '' : ' pri'}" data-sync="${cfg.sync ? 0 : 1}">${cfg.sync ? 'Desconectar' : 'Conectar con la tienda'}</button></div>
  <div class="kpis">
   <div class="kpi"><span class="sm">Café en stock</span><b>${fmtQ(totKg, 'g')}</b><span class="sm">${g.length} orígenes</span></div>
@@ -595,7 +760,8 @@ function vInventario() {
   <div class="kpi"><span class="sm">Por reponer</span><b class="${bajos.length ? 'neg' : ''}">${bajos.length}</b><span class="sm">${bajos.length ? esc(bajos.slice(0, 3).map(i => i.nombre).join(', ')) : 'todo sobre el mínimo'}</span></div>
   <div class="kpi"><span class="sm">Valor del stock</span><b>${valor ? clp(valor) : '—'}</b><span class="sm">${valor ? 'a costo' : 'agrega el costo por kg'}</span></div>
  </div>
- ${S.inv.length ? `<table class="stack"><thead><tr><th>Café o producto</th><th class="num">Stock</th><th class="num">Mínimo</th><th class="num">Vendido 30 días</th><th class="num">Alcanza para</th><th>Estado</th><th></th></tr></thead><tbody>${items.map(row).join('')}</tbody></table>` : empty('Todavía no hay cafés en el inventario. Agrega cada origen con “+ Café o producto”.')}
+ ${S.inv.length ? `<table class="stack"><thead><tr><th>Café o producto</th><th class="num">Stock</th><th class="num">Mínimo</th><th class="num">Vendido 30 días</th><th class="num">Costo por kg</th><th>Tostado hace</th><th class="num">Alcanza para</th><th>Estado</th><th></th></tr></thead><tbody>${items.map(row).join('')}</tbody></table>` : empty('Todavía no hay cafés en el inventario. Agrega cada origen con “+ Café o producto”.')}
+ ${(() => { const T = S.movs.filter(m => m.tipo === 'Tueste').sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).slice(0, 12); return T.length ? `<h3 style="margin-top:32px">Tuestes</h3><table class="stack"><thead><tr><th>Fecha</th><th>Café</th><th>Lote</th><th class="num">Verde → tostado</th><th class="num">Merma</th><th class="num">Costo por kg</th></tr></thead><tbody>${T.map(m => `<tr data-edit="movs:${esc(m.id)}"><td>${fD(m.fecha)}</td><td>${esc((invOf(m.o) || {}).nombre || '')}</td><td>${esc(m.lote || '')}</td><td class="num">${esc(String(m.verdeKg).replace('.', ','))} → ${esc(String(m.tostadoKg).replace('.', ','))} kg</td><td class="num">${m.merma !== undefined ? String(m.merma).replace('.', ',') + ' %' : '—'}</td><td class="num">${m.costoKg ? clp(m.costoKg) : '—'}</td></tr>`).join('')}</tbody></table>` : ''; })()}
  <h3 style="margin-top:32px">Movimientos recientes</h3>
  ${movs.length ? `<table class="stack"><thead><tr><th>Fecha</th><th>Café o producto</th><th>Movimiento</th><th class="num">Cantidad</th><th>Detalle</th></tr></thead><tbody>${movs.map(m => { const i = invOf(m.o) || {nombre: m.o, unidad: 'g'}; const manual = !/^mv-/.test(m.id); return `<tr${manual ? ` data-edit="movs:${esc(m.id)}"` : ''}><td>${fD(m.fecha)}</td><td>${esc(i.nombre)}</td><td>${esc(m.tipo || '')}</td><td class="num ${m.q < 0 ? 'neg' : ''}">${m.q > 0 ? '+' : ''}${fmtQ(m.q, i.unidad)}</td><td>${esc(m.nota || '')}</td></tr>`; }).join('')}</tbody></table>` : empty('Sin movimientos todavía.')}
  <p class="note">Cada venta web pagada y cada pedido manual con productos descuenta solo; si un pedido se cancela, el café vuelve al stock. Las ventas web anteriores a ${cfg.inicio ? fD(iso(new Date(cfg.inicio * 1000))) : 'la creación del inventario'} no descuentan.</p>`;
@@ -617,7 +783,7 @@ function linesHTML() {
  const st = stockMap(), VM = vmap(), need = {};
  lines.forEach(l => Object.entries(consumoLinea(l, VM)).forEach(([o, q]) => { need[o] = (need[o] || 0) + q; }));
  const falta = Object.entries(need).filter(([o, q]) => q > (st[o] || 0) + (cur && cur.rec ? 0 : 0));
- return `<table class="lt"><tbody>${lines.map((l, i) => `<tr><td><strong>${esc(l.n)}</strong>${l.mols && l.mols.length > 1 ? `<select data-lmol="${i}" aria-label="Molienda">${l.mols.map(m => `<option value="${m.id}"${m.id === l.pid ? ' selected' : ''}>${esc(m.mol || 'Sin molienda')}</option>`).join('')}</select>` : ''}</td><td><input type="number" min="1" step="1" value="${l.q}" data-lq="${i}" aria-label="Cantidad"></td><td><input inputmode="numeric" value="${esc(money(l.p))}" data-lp="${i}" aria-label="Precio unitario"></td><td class="num">${clp(l.p * l.q)}</td><td><button type="button" class="btn ic" data-lx="${i}" aria-label="Quitar">×</button></td></tr>`).join('')}</tbody></table>${falta.length && !(cur && cur.rec) ? `<p class="lw">Ojo: no alcanza el stock de ${falta.map(([o]) => esc((invOf(o) || {}).nombre || o)).join(', ')}. Igual puedes guardar y quedará en negativo.</p>` : ''}${pesoLineas(lines) ? `<p class="sm mut" style="margin:6px 0 0">Peso estimado para envío: ${pesoLineas(lines).toLocaleString('es-CL', {maximumFractionDigits: 2})} kg${blueCfg && blueCfg.api ? '' : ' · La emisión de OS se activa cuando conectes la API de Blue Express'}</p>` : ''}`;
+ return `<table class="lt"><tbody>${lines.map((l, i) => `<tr><td><strong>${esc(l.n)}</strong>${l.mols && l.mols.length > 1 ? `<select data-lmol="${i}" aria-label="Molienda">${l.mols.map(m => `<option value="${m.id}"${m.id === l.pid ? ' selected' : ''}>${esc(m.mol || 'Sin molienda')}</option>`).join('')}</select>` : ''}</td><td><input type="number" min="1" step="1" value="${l.q}" data-lq="${i}" aria-label="Cantidad"></td><td><input inputmode="numeric" value="${esc(money(l.p))}" data-lp="${i}" aria-label="Precio unitario"></td><td class="num">${clp(l.p * l.q)}</td><td><button type="button" class="btn ic" data-lx="${i}" aria-label="Quitar">×</button></td></tr>`).join('')}</tbody></table>${falta.length && !(cur && cur.rec) ? `<p class="lw">Ojo: no alcanza el stock de ${falta.map(([o]) => esc((invOf(o) || {}).nombre || o)).join(', ')}. Igual puedes guardar y quedará en negativo.</p>` : ''}${(() => { const VM = vmap(); let c = 0, ok = true; lines.forEach(l => { const x = costoLinea(l, VM); if (x === null) ok = false; else c += x; }); const v = lines.reduce((a, l) => a + l.p * l.q, 0) / 1.19; return ok && c && v ? `<p class="sm mut" style="margin:6px 0 0">Costo: ${clp(c)} · Margen bruto: <b>${Math.round((v - c) / v * 100)} %</b> (${clp(v - c)} sin IVA)</p>` : ''; })()}${pesoLineas(lines) ? `<p class="sm mut" style="margin:6px 0 0">Peso estimado para envío: ${pesoLineas(lines).toLocaleString('es-CL', {maximumFractionDigits: 2})} kg${blueCfg && blueCfg.api ? '' : ' · La emisión de OS se activa cuando conectes la API de Blue Express'}</p>` : ''}`;
 }
 function drawLines() { const b = $('#lines'); if (b) b.innerHTML = linesHTML(); const t = frm.elements.total; if (t && lines.length) t.value = money(lines.reduce((a, l) => a + l.p * l.q, 0)); }
 function addLine(o) {
@@ -679,6 +845,9 @@ function splitContacto(t) {
 const money = v => v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('es-CL');
 function field(f, v, off) {
  const id = 'tf_' + f.k, val = v ?? '', dis = off ? ' disabled' : ''; let inp;
+ if (f.t === 'sep') return `<div class="fld w sep"><h4>${esc(f.l)}</h4></div>`;
+ if (f.t === 'checklist') return `<div class="fld w"><span>${esc(f.l)}</span>${checkHTML(checkRows(v))}</div>`;
+ if (f.t === 'prov') return `<label class="fld" for="${id}"><span>${esc(f.l)}${f.req ? '&nbsp;*' : ''}</span><input id="${id}" name="${f.k}" list="provlist" autocomplete="off" value="${esc(val)}"${dis}><datalist id="provlist">${S.proveedores.map(p => `<option value="${esc(p.nombre)}">`).join('')}</datalist><span class="h">Elige uno registrado o escribe el nombre</span></label>`;
  if (f.t === 'cliente') { const c = cliOf(cur && cur.cid); return `<div class="fld w"><span>${esc(f.l)}${f.req && !off ? '&nbsp;*' : ''}</span>${off ? `<input value="${esc(val)}" disabled>` : `<div class="cpk"><input id="tf_cliente" name="cliente" autocomplete="off" value="${esc(val)}" placeholder="Escribe el nombre, RUT o correo del cliente"><input type="hidden" name="clienteId" value="${esc(c ? c.id : '')}"><div id="csug"></div><div id="cinfo" class="h">${val ? cliInfo(c) : 'Elige un cliente guardado o créalo para la próxima vez.'}</div></div>`}</div>`; }
  if (f.t === 'lineas') return `<div class="fld w"><span>${esc(f.l)}</span>${off ? `<div class="lro">${(v || []).map(l => `<div>${esc(l.q)} × ${esc(l.n)}${l.mol ? ' · ' + esc(l.mol) : ''}</div>`).join('') || '—'}</div>` : `<div class="lin"><input id="lq" type="search" autocomplete="off" placeholder="Agregar producto: escribe “bol 250”, “perú 1 kg”, “drip”…"><div id="sug"></div><div id="lines"></div></div>`}</div>`;
  if (f.t === 'select') { let raw = typeof f.o === 'function' ? f.o() : f.o; raw = raw.map(o => Array.isArray(o) ? o : [o, o]); if (val !== '' && !raw.some(o => o[0] === val)) raw = [[val, val], ...raw]; inp = `<select id="${id}" name="${f.k}"${dis}>${raw.map(([ov, ol]) => `<option value="${esc(ov)}"${ov === val ? ' selected' : ''}>${esc(ol)}</option>`).join('')}</select>`; }
@@ -693,23 +862,30 @@ function defaults(col) {
  if (col === 'gastos') return {fecha: t, doc: 'Factura', estado: 'Pagado', medio: 'Transferencia'};
  if (col === 'eventos') return {fecha: t, estado: 'Posible', tipo: 'Evento privado'};
  if (col === 'inv') return {unidad: 'g'};
+ if (col === 'tueste') return {fecha: t, lote: nextLote(), o: (S.inv.find(i => i.unidad !== 'u') || {}).id || ''};
+ if (col === 'proveedores') return {tipo: 'Café verde', pagoCond: 'Contado'};
  if (col === 'movs') return {fecha: t, tipo: 'Entrada (tostado o compra)', o: S.inv[0] ? S.inv[0].id : ''};
  const s = ivaMes(month).saldo; return {periodo: month, fecha: t, monto: s > 0 ? s : ''};
 }
 function openForm(col, id, pre) {
- const rec = id ? S[col].find(x => x.id === id) : null; if (id && !rec) return;
+ if (col === 'movs' && id) { const m = S.movs.find(x => x.id === id); if (m && m.tipo === 'Tueste') col = 'tueste'; }
+ const rec = id ? (col === 'tueste' ? S.movs : S[col]).find(x => x.id === id) : null; if (id && !rec) return;
  const back = cur && cur.backNext; cur = {col, id, rec}; if (back) cur.back = back; const v = rec ? {...rec, ...(pre || {})} : Object.assign(defaults(col), pre || {});
  cur.cid = v.clienteId || (rec ? cliMatch(rec) : null);
  const isWoo = !!(rec && rec.woo);
  if (col === 'pedidos' && v.contacto && !v.telefono && !(v.email && !isWoo)) Object.assign(v, splitContacto(v.contacto));
  if (col === 'pedidos' && isWoo && !v.telefono) v.telefono = splitContacto(v.contacto).telefono;
- $('#dt').textContent = isWoo ? 'Pedido web #' + rec.numero : (id ? 'Editar ' : col === 'iva' ? 'Registrar ' : 'Nuevo ') + TIT[col];
+ $('#dt').textContent = col === 'pedidos' && rec && rec.num ? 'Pedido ' + rec.num + (isWoo ? ' · web #' + rec.numero : '') : isWoo ? 'Pedido web #' + rec.numero : (id ? 'Editar ' : col === 'iva' ? 'Registrar ' : 'Nuevo ') + TIT[col];
  const wu = isWoo ? safeUrl(rec.wooUrl) : '';
  $('#dsub').innerHTML = isWoo ? `Estado en WooCommerce: ${esc(rec.wooStatus)}${rec.envioWoo ? ' · ' + esc(rec.envioWoo) : ''}${wu ? ` · <a href="${esc(wu)}">Abrir en WooCommerce</a>` : ''}` : '';
  $('#fields').innerHTML = F[col].map(f => field(f, v[f.k], isWoo && !WOO_EDIT.includes(f.k))).join('');
  if (col === 'pedidos' && !isWoo) { const VM = vmap(); lines = (v.items || []).map(l => { const info = VM[l.pid] || {}; const cp = (S.catalogo || []).find(p => p.pid === info.p); const z = cp ? cp.sizes.find(z => z.g === (info.g || 0)) : null; return {key: (info.p || l.pid) + ':' + (info.g || 0), pid: l.pid, n: l.n, g: l.g, p: l.q ? Math.round((l.t || 0) / l.q) : 0, q: l.q, mols: z ? z.vars.map(x => ({id: x.id, mol: x.mol})) : []}; }); drawLines(); }
  if (col === 'movs' && rec && rec.cant !== undefined) frm.elements.cant.value = rec.cant;
  if (col === 'clientes') { empToggle(); if (rec) $('#fields').insertAdjacentHTML('beforeend', cliHistory(rec)); }
+ if (col === 'proveedores' && rec) $('#fields').insertAdjacentHTML('beforeend', provHistory(rec));
+ if (col === 'tueste') tuestePrev();
+ if (col === 'eventos' && rec) { const r = resultadoEvento(rec); if (r.tiene) $('#fields').insertAdjacentHTML('beforeend', `<div class="fld w lro">Resultado del evento (sin IVA): <b class="${r.res < 0 ? 'neg' : ''}">${clp(r.res)}</b> · ingreso neto ${clp(r.ingreso / 1.19)} − costos ${clp(r.costos)}</div>`); }
+ if (col === 'pedidos' && rec) { const lt = lotesPedido(rec.woo ? 'wc-' + rec.woo : rec.id); if (lt.length) $('#dsub').insertAdjacentHTML('beforeend', (rec.woo ? ' · ' : '') + 'Lotes: ' + esc(lt.join(' · '))); }
  const del = $('#del'); del.hidden = !id || isWoo; del.textContent = 'Eliminar'; delArm = false;
  dlg.showModal();
 }
@@ -718,9 +894,14 @@ frm.addEventListener('submit', async e => {
  e.preventDefault(); if (!cur) return;
  if (cur.col === 'recetas') return saveRecetas();
  if (cur.col === 'bluecfg') return saveBlueCfg();
+ if (cur.col === 'respcfg') return saveResp();
+ if (cur.col === 'reporte') { dlg.close(); return; }
+ if (cur.col === 'aj') return saveAj();
  const isWoo = !!(cur.rec && cur.rec.woo); const o = {}; let bad = null;
  for (const f of F[cur.col]) {
   if (isWoo && !WOO_EDIT.includes(f.k)) continue;
+  if (f.t === 'sep') continue;
+  if (f.t === 'checklist') { o.check = readCheck(); continue; }
   if (f.t === 'lineas') { o.items = lines.map(l => { const m = (l.mols || []).find(x => x.id === l.pid); return {pid: l.pid, n: l.n, q: l.q, t: l.p * l.q, g: l.g, mol: m ? m.mol : ''}; }); continue; }
   const el = frm.elements[f.k]; let v;
   if (f.t === 'money') v = el.value.trim() === '' ? null : parseInt(el.value.replace(/\D/g, ''), 10) || 0;
@@ -729,6 +910,9 @@ frm.addEventListener('submit', async e => {
   if (f.req && (v === null || v === '')) bad = bad || el; o[f.k] = v;
  }
  if (bad) { bad.focus(); toast('Completa los campos con *'); return; }
+ if (cur.col === 'proveedores' && o.rut) { if (!rutOk(o.rut)) { frm.elements.rut.focus(); toast('El RUT no es válido'); return; } o.rut = rutFmt(o.rut); }
+ if (cur.col === 'gastos') { const pv = provPorNombre(o.proveedor); o.proveedorId = pv ? pv.id : ''; if (o.estado === 'Por pagar' && !o.vence && pv && /\d+/.test(pv.pagoCond || '')) o.vence = addD(o.fecha, Number((pv.pagoCond.match(/\d+/) || [0])[0])); if (o.estado !== 'Por pagar') o.vence = o.vence || ''; }
+ if (cur.col === 'tueste') return saveTueste(o);
  if (cur.col === 'clientes' && o.tipo === 'Empresa') { const miss = F.clientes.filter(f => f.er && !String(o[f.k] || '').trim()); if (miss.length) { frm.elements[miss[0].k].focus(); toast('Para empresas falta: ' + miss.map(f => f.l.toLowerCase()).join(', ')); return; } }
  if (cur.col === 'clientes') { if (o.rut) { if (!rutOk(o.rut)) { frm.elements.rut.focus(); toast('El RUT no es válido, revisa el dígito verificador'); return; } o.rut = rutFmt(o.rut); } if (o.tipo !== 'Empresa') { o.razon = ''; o.giro = ''; } if (o.email) o.email = o.email.toLowerCase(); }
  if (cur.col === 'pedidos' && !isWoo) { if (o.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) { frm.elements.email.focus(); toast('Revisa el correo'); return; } if (o.email) o.email = o.email.toLowerCase(); o.contacto = [o.telefono, o.email].filter(Boolean).join(' '); }
@@ -752,6 +936,8 @@ $('#cancel').addEventListener('click', () => dlg.close());
 frm.addEventListener('focusin', e => { if (e.target.id === 'tf_cliente') cliSugg(e.target.value); });
 frm.addEventListener('click', e => {
  let el;
+ if ((el = e.target.closest('[data-ckadd]'))) { el.insertAdjacentHTML('beforebegin', `<div class="ckr"><input type="checkbox" data-ck="ok" aria-label="Listo"><input data-ck="i" aria-label="Ítem"><input data-ck="c" placeholder="Cantidad" aria-label="Cantidad"><button type="button" class="btn ic" data-ckx aria-label="Quitar">×</button></div>`); el.previousElementSibling.querySelector('[data-ck=i]').focus(); return; }
+ if ((el = e.target.closest('[data-ckx]'))) { el.closest('.ckr').remove(); return; }
  if (!e.target.closest('.cpk')) { const b = $('#csug'); if (b) b.innerHTML = ''; }
  if ((el = e.target.closest('[data-csg]'))) { const c = (cliSugg.list || [])[Number(el.dataset.csg)]; if (c) pickCliente(c); return; }
  if ((el = e.target.closest('[data-cnew]'))) { const nombre = frm.elements.cliente.value.trim(); cur.backNext = {col: 'pedidos', id: cur.id, pre: snapPedido()}; dlg.close(); return openForm('clientes', null, {nombre, tipo: 'Persona'}); }
@@ -761,6 +947,7 @@ frm.addEventListener('click', e => {
 frm.addEventListener('input', e => {
  const el = e.target;
  if (el.id === 'lq') return sugg(el.value);
+ if (cur && cur.col === 'tueste') tuestePrev();
  if (el.id === 'tf_cliente') { frm.elements.clienteId.value = ''; $('#cinfo').innerHTML = el.value.trim() ? cliInfo(null) : ''; return cliSugg(el.value); }
  if (el.dataset.lq !== undefined) { lines[Number(el.dataset.lq)].q = Math.max(1, Number(el.value) || 1); const b = $('#lines'); const t = frm.elements.total; if (t) t.value = money(lines.reduce((a, l) => a + l.p * l.q, 0)); el.closest('tr').querySelector('.num').textContent = clp(lines[Number(el.dataset.lq)].p * lines[Number(el.dataset.lq)].q); }
  if (el.dataset.lp !== undefined) { const d = el.value.replace(/\D/g, ''); el.value = d ? Number(d).toLocaleString('es-CL') : ''; const l = lines[Number(el.dataset.lp)]; l.p = Number(d) || 0; el.closest('tr').querySelector('.num').textContent = clp(l.p * l.q); const t = frm.elements.total; if (t) t.value = money(lines.reduce((a, x) => a + x.p * x.q, 0)); }
@@ -810,6 +997,10 @@ root.addEventListener('click', e => {
  let el;
  if ((el = t.closest('[data-mov]'))) { if (!S.inv.length) { toast('Primero agrega un café al inventario'); return; } return openForm('movs', null, el.dataset.mov ? {o: el.dataset.mov, ...(el.dataset.tipo ? {tipo: el.dataset.tipo} : {})} : {}); }
  if ((el = t.closest('[data-recetas]'))) return openRecetas();
+ if ((el = t.closest('[data-tueste]'))) { if (!S.inv.some(i => i.unidad !== 'u')) { toast('Primero agrega un café al inventario'); return; } return openForm('tueste'); }
+ if ((el = t.closest('[data-aj]'))) return openAj();
+ if ((el = t.closest('[data-rep]'))) { if (el.dataset.rep === 'ver') return verReporte(); el.disabled = true; return api('POST', 'reporte', {}).then(r => toast(r.ok ? 'Reporte enviado a ' + r.to : 'No se pudo enviar el correo desde el servidor')).catch(() => toast('No se pudo enviar')).finally(() => { el.disabled = false; }); }
+ if ((el = t.closest('[data-resp]'))) { if (el.dataset.resp === 'cfg') return openResp(); el.disabled = true; return api('POST', 'respaldo/ahora').then(r => { toast(r.resultado); return api('GET', 'respaldo'); }).then(c => { respCfg = c; render(); }).catch(() => toast('No se pudo respaldar')).finally(() => { el.disabled = false; }); }
  if ((el = t.closest('[data-bluecfg]'))) return openBlueCfg();
  if ((el = t.closest('[data-sync]'))) { const on = el.dataset.sync === '1'; if (on && !S.movs.length) { toast('Primero registra el stock de cada café'); return; } el.disabled = true; return api('POST', 'inv/config', {sync: on}).then(r => { toast(on ? 'Tienda conectada: ' + r.actualizados + ' opciones actualizadas' : 'Tienda desconectada'); return load(true); }).catch(() => toast('No se pudo cambiar')).finally(() => { el.disabled = false; }); }
  if ((el = t.closest('[data-m]'))) return shift(Number(el.dataset.m));

@@ -144,3 +144,12 @@
 .tabi-erp .hist .mini{margin:6px 0 10px}.tabi-erp .hrow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;font-weight:400;font-size:14px;padding:6px 0;border-top:1px solid var(--line)}.tabi-erp .hrow span:first-child{color:var(--mut)}.tabi-erp .hrow span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tabi-erp .re{display:none;font-style:normal}.tabi-erp #fields.is-emp .re{display:inline}
 .tabi-erp .cpk{position:relative}
+
+/* 1.8: eventos, ajustes */
+.tabi-erp .fld.sep{margin-top:10px;border-top:1px solid var(--line);padding-top:12px}.tabi-erp .fld.sep h4{margin:0;font:600 18px/1.2 var(--disp);color:var(--skyd)}
+.tabi-erp .ck{display:grid;gap:6px;font-weight:400}
+.tabi-erp .ckr{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,9em) 36px;gap:8px;align-items:center}
+.tabi-erp .ckr input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--teal)}
+.tabi-erp .ckr input:not([type]){font:inherit;font-size:15px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.tabi-erp .ckr .ic{width:36px;min-height:36px;font-size:18px}.tabi-erp .ck>.btn{justify-self:start;min-height:36px}
+.tabi-erp .rep{grid-column:1/-1}

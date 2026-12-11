@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tabi ERP
  * Description: Gestión de Tabi Coffee: pedidos de WooCommerce en tiempo real, envíos, documentos, gastos, IVA y calendario de eventos.
- * Version: 1.7.1
+  * Version: 1.8.0
  * Plugin URI: https://github.com/Juaco20/tabi-erp
  * Update URI: https://github.com/Juaco20/tabi-erp
  * Author: Tabi Coffee
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TABI_ERP_VERSION', '1.7.1' );
+define( 'TABI_ERP_VERSION', '1.8.0' );
 define( 'TABI_ERP_UPDATE_URL', 'https://raw.githubusercontent.com/Juaco20/tabi-erp/main/update.json' );
 define( 'TABI_ERP_DB_VERSION', '1' );
 
@@ -276,6 +276,7 @@ function tabi_erp_map_order( $o ) {
 
 	$r = array(
 		'id'        => 'wc-' . $o->get_id(),
+		'num'       => tabi_erp_order_num( $o ),
 		'woo'       => $o->get_id(),
 		'numero'    => $o->get_order_number(),
 		'wooStatus' => $sname,
@@ -546,6 +547,8 @@ register_deactivation_hook(
 	__FILE__,
 	function () {
 		wp_clear_scheduled_hook( 'tabi_erp_blue_cron' );
+		wp_clear_scheduled_hook( 'tabi_erp_respaldo_cron' );
+		wp_clear_scheduled_hook( 'tabi_erp_diario_cron' );
 	}
 );
 
@@ -652,7 +655,7 @@ function tabi_erp_stock() {
 }
 
 // Reemplaza los movimientos de venta de un pedido (web o manual) por los que corresponden ahora.
-function tabi_erp_set_movs( $ref, $cons, $fecha, $nota ) {
+function tabi_erp_set_movs( $ref, $cons, $fecha, $nota, $tipo = 'Venta' ) {
 	global $wpdb;
 	$ref = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $ref );
 	$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . tabi_erp_table() . " WHERE col = 'movs' AND id LIKE %s", 'mv-' . $wpdb->esc_like( $ref ) . '-%' ) ); // phpcs:ignore
@@ -660,7 +663,7 @@ function tabi_erp_set_movs( $ref, $cons, $fecha, $nota ) {
 		$data = array(
 			'o'     => $o,
 			'q'     => -1 * $q,
-			'tipo'  => 'Venta',
+			'tipo'  => $tipo,
 			'ref'   => $ref,
 			'fecha' => $fecha,
 			'nota'  => $nota,
@@ -1006,6 +1009,397 @@ add_action(
 );
 
 /* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* Número correlativo propio para todos los pedidos (TB-0001...)        */
+/* ------------------------------------------------------------------ */
+function tabi_erp_next_num() {
+	global $wpdb;
+	// Incremento atómico en la tabla de opciones.
+	$opt = 'tabi_erp_seq';
+	if ( false === get_option( $opt ) ) {
+		add_option( $opt, 0, '', 'no' );
+	}
+	$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = LAST_INSERT_ID(option_value + 1) WHERE option_name = %s", $opt ) ); // phpcs:ignore
+	$n = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' );
+	wp_cache_delete( $opt, 'options' );
+	return 'TB-' . str_pad( (string) $n, 4, '0', STR_PAD_LEFT );
+}
+
+function tabi_erp_order_num( $o ) {
+	$n = $o->get_meta( '_tabi_num', true );
+	if ( ! $n && get_option( 'tabi_erp_num_backfill' ) ) {
+		$n = tabi_erp_next_num();
+		$o->update_meta_data( '_tabi_num', $n );
+		$o->save_meta_data();
+	}
+	return (string) $n;
+}
+
+// Una sola vez: numera todos los pedidos existentes en orden de fecha.
+add_action(
+	'admin_init',
+	function () {
+		if ( get_option( 'tabi_erp_num_backfill' ) || ! function_exists( 'wc_get_orders' ) || ! tabi_erp_can() ) {
+			return;
+		}
+		global $wpdb;
+		$todo = array();
+		foreach ( wc_get_orders( array( 'type' => 'shop_order', 'limit' => 1000, 'status' => array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ) ) ) as $o ) {
+			$c      = $o->get_date_created();
+			$todo[] = array( $c ? $c->getTimestamp() : 0, 'w', $o );
+		}
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, data FROM ' . tabi_erp_table() . ' WHERE col = %s', 'pedidos' ), ARRAY_A ); // phpcs:ignore
+		foreach ( (array) $rows as $r ) {
+			$d = json_decode( $r['data'], true );
+			if ( is_array( $d ) ) {
+				$t      = ! empty( $d['fecha'] ) ? strtotime( $d['fecha'] . ' 12:00:00' ) : 0;
+				$todo[] = array( $t, 'm', array( $r['id'], $d ) );
+			}
+		}
+		usort(
+			$todo,
+			function ( $a, $b ) {
+				return $a[0] - $b[0];
+			}
+		);
+		update_option( 'tabi_erp_num_backfill', time() );
+		foreach ( $todo as $t ) {
+			if ( 'w' === $t[1] ) {
+				if ( ! $t[2]->get_meta( '_tabi_num', true ) ) {
+					$t[2]->update_meta_data( '_tabi_num', tabi_erp_next_num() );
+					$t[2]->save_meta_data();
+				}
+			} elseif ( empty( $t[2][1]['num'] ) ) {
+				$d        = $t[2][1];
+				$d['num'] = tabi_erp_next_num();
+				$wpdb->update( tabi_erp_table(), array( 'data' => wp_json_encode( $d ) ), array( 'id' => $t[2][0] ), array( '%s' ), array( '%s' ) );
+			}
+		}
+	},
+	5
+);
+
+/* ------------------------------------------------------------------ */
+/* Ajustes generales guardados como documentos ('ajustes')              */
+/* ------------------------------------------------------------------ */
+function tabi_erp_ajuste( $id ) {
+	global $wpdb;
+	$raw = $wpdb->get_var( $wpdb->prepare( 'SELECT data FROM ' . tabi_erp_table() . ' WHERE col = %s AND id = %s', 'ajustes', $id ) ); // phpcs:ignore
+	$d   = $raw ? json_decode( $raw, true ) : array();
+	return is_array( $d ) ? $d : array();
+}
+
+/* ------------------------------------------------------------------ */
+/* Costos: café por kg (inventario) + envase y etiqueta por formato     */
+/* ------------------------------------------------------------------ */
+function tabi_erp_costo_linea( $pid, $qty, $inv, $cst ) {
+	$p = wc_get_product( (int) $pid );
+	if ( ! $p ) {
+		return null;
+	}
+	$parent = $p->is_type( 'variation' ) ? $p->get_parent_id() : $p->get_id();
+	$rec    = tabi_erp_recetas();
+	$r      = isset( $rec[ $parent ] ) ? $rec[ $parent ] : null;
+	if ( ! $r || empty( $r['t'] ) || 'no' === $r['t'] ) {
+		return null;
+	}
+	$c = 0;
+	foreach ( tabi_erp_consumo( $pid, $qty ) as $o => $q ) {
+		$ci = isset( $inv[ $o ]['costo'] ) ? (float) $inv[ $o ]['costo'] : 0;
+		$c += ( isset( $inv[ $o ]['unidad'] ) && 'u' === $inv[ $o ]['unidad'] ) ? $q * $ci : $q / 1000 * $ci;
+	}
+	$et = (float) ( isset( $cst['etiqueta'] ) ? $cst['etiqueta'] : 0 );
+	if ( 'pack' === $r['t'] ) {
+		$c += ( (float) ( isset( $cst['envPack'] ) ? $cst['envPack'] : 0 ) ) * $qty;
+	} elseif ( 'origen' === $r['t'] ) {
+		$info = tabi_erp_var_info( $p );
+		$g    = $info['g'];
+		$c   += ( (float) ( isset( $cst[ 'env' . $g ] ) ? $cst[ 'env' . $g ] : 0 ) + $et ) * $qty;
+	}
+	return $c;
+}
+
+/* ------------------------------------------------------------------ */
+/* Respaldo semanal en un repositorio privado de GitHub                 */
+/* ------------------------------------------------------------------ */
+function tabi_erp_respaldo_cfg_public() {
+	$c = get_option( 'tabi_erp_respaldo', array() );
+	$c = is_array( $c ) ? $c : array();
+	return array(
+		'repo'       => isset( $c['repo'] ) ? $c['repo'] : '',
+		'tieneToken' => ! empty( $c['token'] ),
+		'activo'     => ! empty( $c['activo'] ),
+		'ultimo'     => isset( $c['ultimo'] ) ? $c['ultimo'] : '',
+		'resultado'  => isset( $c['resultado'] ) ? $c['resultado'] : '',
+	);
+}
+
+function tabi_erp_respaldo_datos() {
+	global $wpdb;
+	$out  = array(
+		'generado'        => gmdate( 'c' ),
+		'sitio'           => home_url(),
+		'version'         => TABI_ERP_VERSION,
+		'erp'             => array(),
+		'recetas'         => tabi_erp_recetas(),
+		'pedidos_web_erp' => array(),
+	);
+	$rows = $wpdb->get_results( 'SELECT id, col, data, upd FROM ' . tabi_erp_table(), ARRAY_A ); // phpcs:ignore
+	foreach ( (array) $rows as $r ) {
+		$out['erp'][] = array(
+			'id'   => $r['id'],
+			'col'  => $r['col'],
+			'upd'  => (int) $r['upd'],
+			'data' => json_decode( $r['data'], true ),
+		);
+	}
+	foreach ( tabi_erp_woo_orders() as $p ) {
+		$e = array(
+			'id'     => $p['id'],
+			'numero' => $p['numero'],
+		);
+		foreach ( array_merge( tabi_erp_woo_fields(), array( 'num' ) ) as $k ) {
+			if ( isset( $p[ $k ] ) ) {
+				$e[ $k ] = $p[ $k ];
+			}
+		}
+		$out['pedidos_web_erp'][] = $e;
+	}
+	return $out;
+}
+
+function tabi_erp_respaldo_ahora() {
+	$c = get_option( 'tabi_erp_respaldo', array() );
+	$c = is_array( $c ) ? $c : array();
+	if ( empty( $c['repo'] ) || empty( $c['token'] ) ) {
+		return 'Falta configurar el repositorio o el token';
+	}
+	$path = 'respaldos/tabi-erp-' . wp_date( 'Y-m-d-His' ) . '.json';
+	$body = wp_json_encode( tabi_erp_respaldo_datos(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
+	$res  = wp_remote_request(
+		'https://api.github.com/repos/' . $c['repo'] . '/contents/' . $path,
+		array(
+			'method'  => 'PUT',
+			'timeout' => 30,
+			'headers' => array(
+				'Authorization'        => 'Bearer ' . $c['token'],
+				'Accept'               => 'application/vnd.github+json',
+				'X-GitHub-Api-Version' => '2022-11-28',
+				'User-Agent'           => 'Tabi-ERP',
+			),
+			'body'    => wp_json_encode(
+				array(
+					'message' => 'Respaldo Tabi ERP ' . wp_date( 'Y-m-d H:i' ),
+					'content' => base64_encode( $body ), // phpcs:ignore
+				)
+			),
+		)
+	);
+	$code           = is_wp_error( $res ) ? 0 : (int) wp_remote_retrieve_response_code( $res );
+	$ok             = in_array( $code, array( 200, 201 ), true );
+	$msg            = $ok ? 'OK: ' . $path : ( is_wp_error( $res ) ? $res->get_error_message() : 'GitHub respondió ' . $code . ( in_array( $code, array( 401, 403, 404 ), true ) ? ' (revisa el nombre del repositorio y los permisos del token)' : '' ) );
+	$c['ultimo']    = wp_date( 'Y-m-d H:i' );
+	$c['resultado'] = $msg;
+	update_option( 'tabi_erp_respaldo', $c, false );
+	return $msg;
+}
+
+/* ------------------------------------------------------------------ */
+/* Reporte mensual por correo                                           */
+/* ------------------------------------------------------------------ */
+function tabi_erp_clp( $n ) {
+	return ( $n < 0 ? '-$' : '$' ) . number_format( abs( round( $n ) ), 0, ',', '.' );
+}
+
+function tabi_erp_reporte_html( $mes ) {
+	global $wpdb;
+	$ini  = $mes . '-01';
+	$fin  = gmdate( 'Y-m-t', strtotime( $ini ) );
+	$S    = array(
+		'pedidos' => array(),
+		'gastos'  => array(),
+		'eventos' => array(),
+		'inv'     => array(),
+		'movs'    => array(),
+	);
+	$rows = $wpdb->get_results( 'SELECT id, col, data FROM ' . tabi_erp_table(), ARRAY_A ); // phpcs:ignore
+	foreach ( (array) $rows as $r ) {
+		$d = json_decode( $r['data'], true );
+		if ( is_array( $d ) && isset( $S[ $r['col'] ] ) ) {
+			$d['id']          = $r['id'];
+			$S[ $r['col'] ][] = $d;
+		}
+	}
+	$inv = array();
+	foreach ( $S['inv'] as $i ) {
+		$inv[ $i['id'] ] = $i;
+	}
+	$cst    = tabi_erp_ajuste( 'costos' );
+	$peds   = array_filter(
+		array_merge( $S['pedidos'], tabi_erp_woo_orders() ),
+		function ( $p ) use ( $ini, $fin ) {
+			return ! empty( $p['fecha'] ) && $p['fecha'] >= $ini && $p['fecha'] <= $fin && ( empty( $p['entrega'] ) || 'Cancelado' !== $p['entrega'] );
+		}
+	);
+	$ventas = 0;
+	$costo  = 0;
+	$netoc  = 0;
+	$prod   = array();
+	$web    = 0;
+	foreach ( $peds as $p ) {
+		$ventas += (float) ( isset( $p['total'] ) ? $p['total'] : 0 );
+		if ( ! empty( $p['woo'] ) ) {
+			$web++;
+		}
+		$cp = 0;
+		$ok = ! empty( $p['items'] );
+		foreach ( (array) ( isset( $p['items'] ) ? $p['items'] : array() ) as $l ) {
+			if ( empty( $l['pid'] ) ) {
+				$ok = false;
+				continue;
+			}
+			$c = tabi_erp_costo_linea( $l['pid'], (float) $l['q'], $inv, $cst );
+			if ( null === $c ) {
+				$ok = false;
+			} else {
+				$cp += $c;
+			}
+			$k = isset( $l['n'] ) ? $l['n'] : '';
+			if ( ! isset( $prod[ $k ] ) ) {
+				$prod[ $k ] = array( 0, 0 );
+			}
+			$prod[ $k ][0] += (float) $l['q'];
+			$prod[ $k ][1] += (float) ( isset( $l['t'] ) ? $l['t'] : 0 );
+		}
+		if ( $ok ) {
+			$costo += $cp;
+			$netoc += (float) $p['total'] / 1.19;
+		}
+	}
+	$gastos = 0;
+	foreach ( $S['gastos'] as $g ) {
+		if ( ! empty( $g['fecha'] ) && $g['fecha'] >= $ini && $g['fecha'] <= $fin ) {
+			$gastos += (float) ( isset( $g['total'] ) ? $g['total'] : 0 );
+		}
+	}
+	uasort(
+		$prod,
+		function ( $a, $b ) {
+			return $b[1] <=> $a[1];
+		}
+	);
+	$stock = array();
+	foreach ( $S['movs'] as $m ) {
+		if ( ! empty( $m['o'] ) ) {
+			$stock[ $m['o'] ] = ( isset( $stock[ $m['o'] ] ) ? $stock[ $m['o'] ] : 0 ) + (float) $m['q'];
+		}
+	}
+	$bajos = array();
+	foreach ( $inv as $id => $i ) {
+		$s   = isset( $stock[ $id ] ) ? $stock[ $id ] : 0;
+		$u   = isset( $i['unidad'] ) && 'u' === $i['unidad'];
+		$min = (float) ( isset( $i['minimo'] ) ? $i['minimo'] : 0 ) * ( $u ? 1 : 1000 );
+		if ( $s <= 0 || ( $min && $s < $min ) ) {
+			$bajos[] = $i['nombre'] . ' (' . ( $u ? round( $s ) . ' u.' : number_format( $s / 1000, 2, ',', '.' ) . ' kg' ) . ')';
+		}
+	}
+	$evs    = array_filter(
+		$S['eventos'],
+		function ( $e ) use ( $ini, $fin ) {
+			return ! empty( $e['fecha'] ) && $e['fecha'] >= $ini && $e['fecha'] <= $fin && in_array( isset( $e['estado'] ) ? $e['estado'] : '', array( 'Confirmado', 'Realizado' ), true );
+		}
+	);
+	$margen = $netoc ? ( $netoc - $costo ) / $netoc * 100 : null;
+	$fila   = function ( $l, $v ) {
+		return '<tr><td style="padding:6px 12px 6px 0;color:#4d686b">' . esc_html( $l ) . '</td><td style="padding:6px 0;text-align:right;font-weight:600;color:#0A2F33">' . esc_html( $v ) . '</td></tr>';
+	};
+	$nm     = date_i18n( 'F Y', strtotime( $ini ) );
+	$h      = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#0A2F33">';
+	$h     .= '<div style="background:#3ED5D7;border-radius:18px;padding:18px 22px;margin-bottom:18px"><b style="font-size:20px">Tabi Coffee · Reporte de ' . esc_html( $nm ) . '</b></div>';
+	$h     .= '<p style="font-size:26px;font-weight:700;margin:0 0 4px;color:#0E6F75">' . tabi_erp_clp( $ventas ) . ' en ventas</p><p style="margin:0 0 16px;color:#4d686b">' . count( $peds ) . ' pedidos, ' . $web . ' desde la web</p>';
+	$h     .= '<table style="width:100%;border-collapse:collapse;font-size:14px">';
+	$h     .= $fila( 'Ticket promedio', count( $peds ) ? tabi_erp_clp( $ventas / count( $peds ) ) : '—' );
+	$h     .= $fila( 'Gastos registrados', tabi_erp_clp( $gastos ) );
+	$h     .= $fila( 'Resultado (ventas − gastos)', tabi_erp_clp( $ventas - $gastos ) );
+	$h     .= $fila( 'Costo de lo vendido (café, envase, etiqueta)', $netoc ? tabi_erp_clp( $costo ) : 'sin datos de costo' );
+	$h     .= $fila( 'Margen bruto (sin IVA)', null === $margen ? '—' : round( $margen ) . ' %' );
+	$h     .= $fila( 'Eventos confirmados o realizados', (string) count( $evs ) );
+	$h     .= '</table>';
+	$h     .= '<h3 style="color:#0E6F75;margin:22px 0 8px">Más vendido</h3><table style="width:100%;border-collapse:collapse;font-size:14px">';
+	foreach ( array_slice( $prod, 0, 6, true ) as $n => $v ) {
+		$h .= $fila( $n . ' · ' . round( $v[0] ) . ' u.', tabi_erp_clp( $v[1] ) );
+	}
+	$h .= '</table>';
+	$h .= '<h3 style="color:#0E6F75;margin:22px 0 8px">Para reponer</h3><p style="font-size:14px">' . ( $bajos ? esc_html( implode( ', ', $bajos ) ) : 'Todo sobre el mínimo.' ) . '</p>';
+	$h .= '<p style="margin-top:24px"><a href="' . esc_url( admin_url( 'admin.php?page=tabi-erp#dashboard' ) ) . '" style="background:#0E7C83;color:#fff;padding:10px 18px;border-radius:30px;text-decoration:none">Abrir el ERP</a></p>';
+	$h .= '<p style="font-size:12px;color:#4d686b">Reporte automático de Tabi ERP. Montos con IVA salvo el margen bruto.</p></div>';
+	return $h;
+}
+
+function tabi_erp_reporte_enviar( $mes = '' ) {
+	$cfg = tabi_erp_ajuste( 'costos' );
+	$to  = ! empty( $cfg['reporteEmail'] ) ? $cfg['reporteEmail'] : get_option( 'admin_email' );
+	if ( '' === $mes ) {
+		$mes = wp_date( 'Y-m', strtotime( 'first day of last month', current_time( 'timestamp' ) ) );
+	}
+	$ok = wp_mail( $to, 'Tabi Coffee · Reporte de ' . date_i18n( 'F Y', strtotime( $mes . '-01' ) ), tabi_erp_reporte_html( $mes ), array( 'Content-Type: text/html; charset=UTF-8' ) );
+	return array(
+		'ok'  => (bool) $ok,
+		'to'  => $to,
+		'mes' => $mes,
+	);
+}
+
+// Tareas programadas: respaldo semanal y reporte mensual (se revisa a diario).
+add_filter(
+	'cron_schedules',
+	function ( $s ) {
+		$s['tabi_semanal'] = array(
+			'interval' => WEEK_IN_SECONDS,
+			'display'  => 'Semanal (Tabi ERP)',
+		);
+		return $s;
+	}
+);
+add_action(
+	'init',
+	function () {
+		if ( ! wp_next_scheduled( 'tabi_erp_respaldo_cron' ) ) {
+			wp_schedule_event( time() + 300, 'tabi_semanal', 'tabi_erp_respaldo_cron' );
+		}
+		if ( ! wp_next_scheduled( 'tabi_erp_diario_cron' ) ) {
+			wp_schedule_event( time() + 600, 'daily', 'tabi_erp_diario_cron' );
+		}
+	}
+);
+add_action(
+	'tabi_erp_respaldo_cron',
+	function () {
+		$c = get_option( 'tabi_erp_respaldo', array() );
+		if ( is_array( $c ) && ! empty( $c['activo'] ) ) {
+			tabi_erp_respaldo_ahora();
+		}
+	}
+);
+add_action(
+	'tabi_erp_diario_cron',
+	function () {
+		$cfg = tabi_erp_ajuste( 'costos' );
+		if ( empty( $cfg['reporteOn'] ) ) {
+			return;
+		}
+		$mes = wp_date( 'Y-m', strtotime( 'first day of last month', current_time( 'timestamp' ) ) );
+		if ( get_option( 'tabi_erp_reporte_ultimo' ) === $mes ) {
+			return;
+		}
+		$r = tabi_erp_reporte_enviar( $mes );
+		if ( $r['ok'] ) {
+			update_option( 'tabi_erp_reporte_ultimo', $mes, false );
+		}
+	}
+);
+
+/* ------------------------------------------------------------------ */
 /* API REST privada (solo administradores de la tienda)                */
 /* ------------------------------------------------------------------ */
 function tabi_erp_clean( $data ) {
@@ -1016,6 +1410,19 @@ function tabi_erp_clean( $data ) {
 	foreach ( $data as $k => $v ) {
 		$k = preg_replace( '/[^A-Za-z0-9_]/', '', (string) $k );
 		if ( '' === $k || 'id' === $k ) {
+			continue;
+		}
+		if ( 'check' === $k && is_array( $v ) ) {
+			$out[ $k ] = array();
+			foreach ( array_slice( $v, 0, 80 ) as $l ) {
+				if ( is_array( $l ) ) {
+					$out[ $k ][] = array(
+						'i'  => isset( $l['i'] ) ? sanitize_text_field( $l['i'] ) : '',
+						'c'  => isset( $l['c'] ) ? sanitize_text_field( $l['c'] ) : '',
+						'ok' => ! empty( $l['ok'] ),
+					);
+				}
+			}
 			continue;
 		}
 		if ( 'items' === $k && is_array( $v ) ) {
@@ -1120,6 +1527,74 @@ add_action(
 
 		register_rest_route(
 			$ns,
+			'/respaldo',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => $perm,
+					'callback'            => function () {
+						return tabi_erp_respaldo_cfg_public();
+					},
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => $perm,
+					'callback'            => function ( WP_REST_Request $req ) {
+						$in = (array) $req->get_json_params();
+						$c  = get_option( 'tabi_erp_respaldo', array() );
+						$c  = is_array( $c ) ? $c : array();
+						if ( isset( $in['repo'] ) ) {
+							$c['repo'] = preg_replace( '/[^A-Za-z0-9_.\/-]/', '', (string) $in['repo'] );
+						}
+						if ( isset( $in['activo'] ) ) {
+							$c['activo'] = (bool) $in['activo'];
+						}
+						if ( ! empty( $in['token'] ) ) {
+							$c['token'] = trim( (string) $in['token'] );
+						}
+						update_option( 'tabi_erp_respaldo', $c, false );
+						return tabi_erp_respaldo_cfg_public();
+					},
+				),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/respaldo/ahora',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => $perm,
+				'callback'            => function () {
+					return array( 'resultado' => tabi_erp_respaldo_ahora() );
+				},
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/reporte',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => $perm,
+					'callback'            => function ( WP_REST_Request $req ) {
+						$mes = preg_match( '/^\d{4}-\d{2}$/', (string) $req['mes'] ) ? $req['mes'] : wp_date( 'Y-m' );
+						return array( 'html' => tabi_erp_reporte_html( $mes ) );
+					},
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => $perm,
+					'callback'            => function ( WP_REST_Request $req ) {
+						$in  = (array) $req->get_json_params();
+						$mes = isset( $in['mes'] ) && preg_match( '/^\d{4}-\d{2}$/', $in['mes'] ) ? $in['mes'] : '';
+						return tabi_erp_reporte_enviar( $mes );
+					},
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
 			'/blue/config',
 			array(
 				array(
@@ -1181,7 +1656,7 @@ add_action(
 				},
 			)
 		);
-		$cols = '(?P<col>pedidos|gastos|eventos|iva|clientes|inv|movs)';
+		$cols = '(?P<col>pedidos|gastos|eventos|iva|clientes|proveedores|ajustes|inv|movs)';
 
 		register_rest_route(
 			$ns,
@@ -1197,6 +1672,8 @@ add_action(
 						'eventos' => array(),
 						'iva'     => array(),
 						'clientes' => array(),
+						'proveedores' => array(),
+						'ajustes' => array(),
 						'inv'     => array(),
 						'movs'    => array(),
 					);
@@ -1238,6 +1715,11 @@ add_action(
 						global $wpdb;
 						$data        = tabi_erp_clean( $req->get_json_params() );
 						$data['upd'] = (int) round( microtime( true ) * 1000 );
+						if ( 'pedidos' === $req['col'] && empty( $data['num'] ) ) {
+							$prev        = $wpdb->get_var( $wpdb->prepare( 'SELECT data FROM ' . tabi_erp_table() . ' WHERE id = %s', $req['id'] ) ); // phpcs:ignore
+							$prev        = $prev ? json_decode( $prev, true ) : array();
+							$data['num'] = ! empty( $prev['num'] ) ? $prev['num'] : tabi_erp_next_num();
+						}
 						if ( ! empty( $data['blueOs'] ) ) {
 							tabi_erp_blue_one( $data['blueOs'] );
 						}
@@ -1256,12 +1738,16 @@ add_action(
 						}
 						if ( 'pedidos' === $req['col'] ) {
 							tabi_erp_pedido_movs( $req['id'], $data );
+						} elseif ( 'eventos' === $req['col'] ) {
+							$kg = isset( $data['cafeKg'] ) ? (float) $data['cafeKg'] : 0;
+							tabi_erp_set_movs( 'ev' . $req['id'], ( $kg > 0 && ! empty( $data['cafeO'] ) && 'Cancelado' !== ( isset( $data['estado'] ) ? $data['estado'] : '' ) ) ? array( preg_replace( '/[^A-Za-z0-9_-]/', '', $data['cafeO'] ) => $kg * 1000 ) : array(), isset( $data['fecha'] ) ? $data['fecha'] : '', 'Evento: ' . ( isset( $data['nombre'] ) ? $data['nombre'] : '' ), 'Evento' );
+							tabi_erp_sync_woo();
 						} elseif ( 'movs' === $req['col'] ) {
 							tabi_erp_sync_woo();
 						} elseif ( 'inv' === $req['col'] && ! get_option( 'tabi_erp_inv_inicio' ) ) {
 							update_option( 'tabi_erp_inv_inicio', time() );
 						}
-						return array( 'ok' => true );
+						return array( 'ok' => true, 'num' => isset( $data['num'] ) ? $data['num'] : '' );
 					},
 				),
 				array(
@@ -1272,6 +1758,9 @@ add_action(
 						$wpdb->delete( tabi_erp_table(), array( 'id' => $req['id'], 'col' => $req['col'] ), array( '%s', '%s' ) );
 						if ( 'pedidos' === $req['col'] ) {
 							tabi_erp_pedido_movs( $req['id'], null );
+						} elseif ( 'eventos' === $req['col'] ) {
+							tabi_erp_set_movs( 'ev' . $req['id'], array(), '', '' );
+							tabi_erp_sync_woo();
 						} elseif ( 'movs' === $req['col'] ) {
 							tabi_erp_sync_woo();
 						}
