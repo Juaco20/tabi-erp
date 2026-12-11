@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tabi ERP
  * Description: Gestión de Tabi Coffee: pedidos de WooCommerce en tiempo real, envíos, documentos, gastos, IVA y calendario de eventos.
- * Version: 1.4.0
+ * Version: 1.5.0
  * Plugin URI: https://github.com/Juaco20/tabi-erp
  * Update URI: https://github.com/Juaco20/tabi-erp
  * Author: Tabi Coffee
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TABI_ERP_VERSION', '1.4.0' );
+define( 'TABI_ERP_VERSION', '1.5.0' );
 define( 'TABI_ERP_UPDATE_URL', 'https://raw.githubusercontent.com/Juaco20/tabi-erp/main/update.json' );
 define( 'TABI_ERP_DB_VERSION', '1' );
 
@@ -988,7 +988,7 @@ add_action(
 				},
 			)
 		);
-		$cols = '(?P<col>pedidos|gastos|eventos|iva|inv|movs)';
+		$cols = '(?P<col>pedidos|gastos|eventos|iva|clientes|inv|movs)';
 
 		register_rest_route(
 			$ns,
@@ -1003,6 +1003,7 @@ add_action(
 						'gastos'  => array(),
 						'eventos' => array(),
 						'iva'     => array(),
+						'clientes' => array(),
 						'inv'     => array(),
 						'movs'    => array(),
 					);
