@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tabi ERP
  * Description: Gestión de Tabi Coffee: pedidos de WooCommerce en tiempo real, envíos, documentos, gastos, IVA y calendario de eventos.
-  * Version: 1.8.0
+  * Version: 1.8.1
  * Plugin URI: https://github.com/Juaco20/tabi-erp
  * Update URI: https://github.com/Juaco20/tabi-erp
  * Author: Tabi Coffee
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TABI_ERP_VERSION', '1.8.0' );
+define( 'TABI_ERP_VERSION', '1.8.1' );
 define( 'TABI_ERP_UPDATE_URL', 'https://raw.githubusercontent.com/Juaco20/tabi-erp/main/update.json' );
 define( 'TABI_ERP_DB_VERSION', '1' );
 
@@ -1106,6 +1106,9 @@ function tabi_erp_costo_linea( $pid, $qty, $inv, $cst ) {
 	$c = 0;
 	foreach ( tabi_erp_consumo( $pid, $qty ) as $o => $q ) {
 		$ci = isset( $inv[ $o ]['costo'] ) ? (float) $inv[ $o ]['costo'] : 0;
+		if ( $ci <= 0 ) {
+			return null;
+		}
 		$c += ( isset( $inv[ $o ]['unidad'] ) && 'u' === $inv[ $o ]['unidad'] ) ? $q * $ci : $q / 1000 * $ci;
 	}
 	$et = (float) ( isset( $cst['etiqueta'] ) ? $cst['etiqueta'] : 0 );

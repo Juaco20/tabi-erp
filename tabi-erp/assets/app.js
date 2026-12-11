@@ -495,7 +495,7 @@ function costoLinea(l, VM) {
  const info = VM[l.pid]; const r = info && S.recetas ? S.recetas[info.p] : null;
  if (!r || !r.t || r.t === 'no') return null;
  const c = CST(), q = Number(l.q) || 0; let t = 0;
- Object.entries(consumoLinea(l, VM)).forEach(([o, n]) => { const i = invOf(o) || {}; t += i.unidad === 'u' ? n * (Number(i.costo) || 0) : n / 1000 * (Number(i.costo) || 0); });
+ for (const [o, n] of Object.entries(consumoLinea(l, VM))) { const i = invOf(o) || {}, ci = Number(i.costo) || 0; if (!ci) return null; t += i.unidad === 'u' ? n * ci : n / 1000 * ci; }
  if (r.t === 'pack') t += (Number(c.envPack) || 0) * q;
  else if (r.t === 'origen') { const g = info.g || l.g || 0; t += ((Number(c['env' + g]) || 0) + (Number(c.etiqueta) || 0)) * q; }
  return t;
