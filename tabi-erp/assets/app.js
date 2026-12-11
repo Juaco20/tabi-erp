@@ -28,9 +28,9 @@ const F = {
   {k:'pago',l:'Estado de pago',t:'select',o:['Pendiente','Abonado','Pagado']},{k:'medio',l:'Medio de pago',t:'select',o:MEDIO},
   {k:'entrega',l:'Estado de entrega',t:'select',o:ENT},{k:'envio',l:'Forma de entrega',t:'select',o:['Retiro en Cantera Café','Blue Express','Despacho propio','Courier','Mercado Envíos','En evento / carro']},{k:'direccion',l:'Dirección de entrega',t:'text',w:1},
   {k:'entregaFecha',l:'Fecha comprometida',t:'date'},{k:'blueOs',l:'OS Blue Express',t:'text',h:'N.º de orden de servicio: el estado se actualiza solo'},{k:'courier',l:'Otro courier y n.º de seguimiento',t:'text'},{k:'costoEnvio',l:'Costo de envío que pagas tú',t:'money'},
-  {k:'doc',l:'Documento',t:'select',o:['Por emitir','Boleta','Factura','Sin documento']},{k:'folio',l:'Folio',t:'text'},{k:'notas',l:'Notas',t:'textarea',w:1}],
+  {k:'doc',l:'Documento',t:'select',o:['Por emitir','Boleta','Factura','Sin documento']},{k:'folio',l:'Folio',t:'text'},{k:'adj',l:'Respaldo (factura o boleta emitida)',t:'adjuntos',w:1},{k:'notas',l:'Notas',t:'textarea',w:1}],
  gastos: [{k:'fecha',l:'Fecha',t:'date',req:1},{k:'proveedor',l:'Proveedor',t:'prov',req:1},{k:'cat',l:'Categoría',t:'select',o:CAT},{k:'total',l:'Total (IVA incluido)',t:'money',req:1},
-  {k:'detalle',l:'Detalle',t:'textarea',w:1},{k:'doc',l:'Documento',t:'select',o:['Factura','Boleta','Sin documento'],h:'Solo la factura da IVA recuperable'},{k:'folio',l:'Folio',t:'text'},{k:'cantidad',l:'Cantidad comprada',t:'number',step:'0.001',h:'Opcional: para ver el precio por kg o unidad'},{k:'unidadCant',l:'Unidad',t:'select',o:['kg','unidades','litros']},
+  {k:'detalle',l:'Detalle',t:'textarea',w:1},{k:'doc',l:'Documento',t:'select',o:['Factura','Boleta','Sin documento'],h:'Solo la factura da IVA recuperable'},{k:'folio',l:'Folio',t:'text'},{k:'adj',l:'Respaldo (factura o boleta recibida)',t:'adjuntos',w:1},{k:'cantidad',l:'Cantidad comprada',t:'number',step:'0.001',h:'Opcional: para ver el precio por kg o unidad'},{k:'unidadCant',l:'Unidad',t:'select',o:['kg','unidades','litros']},
   {k:'medio',l:'Medio de pago',t:'select',o:MEDIO},{k:'estado',l:'Estado',t:'select',o:['Pagado','Por pagar']},{k:'vence',l:'Vence el pago',t:'date',h:'Si queda por pagar. Se calcula con la condición del proveedor.'},{k:'notas',l:'Notas',t:'textarea',w:1}],
  eventos: [{k:'nombre',l:'Evento',t:'text',req:1,w:1},{k:'fecha',l:'Fecha',t:'date',req:1},{k:'estado',l:'Estado',t:'select',o:['Posible','Cotizado','Confirmado','Realizado','Cancelado']},
   {k:'hora',l:'Hora de inicio',t:'time'},{k:'horaFin',l:'Hora de término',t:'time'},{k:'cliente',l:'Cliente',t:'text'},{k:'contacto',l:'Contacto',t:'text'},{k:'lugar',l:'Lugar',t:'text',w:1},
@@ -42,10 +42,10 @@ const F = {
  clientes: [{k:'tipo',l:'Tipo de cliente',t:'select',o:['Empresa','Persona']},{k:'nombre',l:'Nombre o nombre de fantasía',t:'text',req:1,ph:'Ej: Cantera Café, María Pérez'},{k:'razon',l:'Razón social',t:'text',e:1,er:1,h:'Tal como aparece en el SII'},{k:'rut',l:'RUT',t:'text',er:1,ph:'12.345.678-5',h:'Se valida el dígito verificador'},{k:'giro',l:'Giro',t:'text',e:1,er:1},{k:'contactoNombre',l:'Persona de contacto',t:'text',e:1},{k:'telefono',l:'Teléfono',t:'text'},{k:'email',l:'Correo',t:'text'},{k:'direccion',l:'Dirección',t:'text',w:1,er:1},{k:'comuna',l:'Comuna',t:'text',er:1},{k:'ciudad',l:'Ciudad o región',t:'text'},{k:'doc',l:'Documento habitual',t:'select',o:['Boleta','Factura','Sin documento']},{k:'pagoCond',l:'Condición de pago',t:'select',o:['Contado','Transferencia al recibir','15 días','30 días']},{k:'canal',l:'Canal habitual',t:'select',o:CANAL},{k:'envio',l:'Entrega habitual',t:'select',o:['Retiro en Cantera Café','Blue Express','Despacho propio','Courier','Mercado Envíos','En evento / carro']},{k:'notas',l:'Notas',t:'textarea',w:1}],
  inv: [{k:'nombre',l:'Café o producto',t:'text',req:1,w:1,ph:'Ej: Bolivia Karanavi'},{k:'unidad',l:'Se controla en',t:'select',o:[['g','Kilos (café a granel)'],['u','Unidades (cajas, accesorios)']]},{k:'minimo',l:'Stock mínimo',t:'number',step:'0.1',h:'En kg, o en unidades. Bajo esto te avisa.'},{k:'costo',l:'Costo por kg o por unidad',t:'money'},{k:'notas',l:'Notas',t:'textarea',w:1}],
  movs: [{k:'o',l:'Café o producto',t:'select',req:1,o:() => S.inv.map(i => [i.id, i.nombre])},{k:'tipo',l:'Movimiento',t:'select',o:['Entrada (tostado o compra)','Merma','Conteo físico']},{k:'cant',l:'Cantidad',t:'number',step:'0.001',req:1,h:'En kg para café (0,25 = 250 g). En conteo físico, lo que hay en total.'},{k:'fecha',l:'Fecha',t:'date',req:1},{k:'nota',l:'Nota',t:'text',w:1,ph:'Ej: tueste lote 12, proveedor…'}],
- iva: [{k:'periodo',l:'Período (mes del IVA)',t:'month',req:1},{k:'fecha',l:'Fecha de pago',t:'date',req:1},{k:'monto',l:'IVA pagado',t:'money',req:1},{k:'ppm',l:'PPM pagado',t:'money'},{k:'folio',l:'Folio F29',t:'text'},{k:'notas',l:'Notas',t:'textarea',w:1}]
+ iva: [{k:'periodo',l:'Período (mes del IVA)',t:'month',req:1},{k:'fecha',l:'Fecha de pago',t:'date',req:1},{k:'monto',l:'IVA pagado',t:'money',req:1},{k:'ppm',l:'PPM pagado',t:'money'},{k:'folio',l:'Folio F29',t:'text'},{k:'adj',l:'Respaldo del F29 (comprobante de pago o declaración)',t:'adjuntos',w:1},{k:'notas',l:'Notas',t:'textarea',w:1}]
 };
 // En pedidos que vienen de la web solo se editan los datos de gestión; el resto lo manda WooCommerce.
-const WOO_EDIT = ['entrega','entregaFecha','envio','courier','costoEnvio','doc','folio','notas','abono','pago','medio','blueOs'];
+const WOO_EDIT = ['adj','entrega','entregaFecha','envio','courier','costoEnvio','doc','folio','notas','abono','pago','medio','blueOs'];
 const TIT = {pedidos:'pedido', gastos:'gasto', eventos:'evento', iva:'pago de IVA (F29)', inv:'café o producto', clientes:'cliente', proveedores:'proveedor', tueste:'tueste', movs:'movimiento de inventario'};
 const VIEWS = ['dashboard','pedidos','clientes','inventario','envios','eventos','gastos','proveedores','iva','ajustes'];
 
@@ -859,7 +859,12 @@ function splitContacto(t) {
  return {telefono: tel, email};
 }
 const money = v => v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('es-CL');
+// Adjuntos: se guardan como texto JSON [{f: ruta interna, n: nombre original}]
+const adjList = v => { try { const a = typeof v === 'string' ? JSON.parse(v || '[]') : v; return Array.isArray(a) ? a.filter(x => x && x.f) : []; } catch (e) { return []; } };
+const adjUrl = a => CFG.doc + '&f=' + encodeURIComponent(a.f);
+const adjItems = list => list.map((a, i) => `<div class="adr"><a href="${esc(adjUrl(a))}" target="_blank" rel="noopener">${esc(a.n || a.f)}</a><button type="button" class="btn ic" data-adx="${i}" aria-label="Quitar ${esc(a.n || '')}">×</button></div>`).join('');
 function field(f, v, off) {
+ if (f.t === 'adjuntos') { const list = adjList(v); return `<div class="fld w adj"><span>${esc(f.l)}</span><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(list))}"><div class="adl">${adjItems(list)}</div><label class="btn adb">Adjuntar archivo<input type="file" data-adup accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.xml" hidden></label><span class="h">PDF, foto o XML, hasta 10 MB. Queda guardado en tu sitio, visible solo para administradores.</span></div>`; }
  const id = 'tf_' + f.k, val = v ?? '', dis = off ? ' disabled' : ''; let inp;
  if (f.t === 'sep') return `<div class="fld w sep"><h4>${esc(f.l)}</h4></div>`;
  if (f.t === 'checklist') return `<div class="fld w"><span>${esc(f.l)}</span>${checkHTML(checkRows(v))}</div>`;
@@ -952,6 +957,7 @@ $('#cancel').addEventListener('click', () => dlg.close());
 frm.addEventListener('focusin', e => { if (e.target.id === 'tf_cliente') cliSugg(e.target.value); });
 frm.addEventListener('click', e => {
  let el;
+ if ((el = e.target.closest('[data-adx]'))) { const box = el.closest('.adj'), h = box.querySelector('input[type=hidden]'), l = adjList(h.value); l.splice(Number(el.dataset.adx), 1); h.value = JSON.stringify(l); box.querySelector('.adl').innerHTML = adjItems(l); return; }
  if ((el = e.target.closest('[data-ckadd]'))) { el.insertAdjacentHTML('beforebegin', `<div class="ckr"><input type="checkbox" data-ck="ok" aria-label="Listo"><input data-ck="i" aria-label="Ítem"><input data-ck="c" placeholder="Cantidad" aria-label="Cantidad"><button type="button" class="btn ic" data-ckx aria-label="Quitar">×</button></div>`); el.previousElementSibling.querySelector('[data-ck=i]').focus(); return; }
  if ((el = e.target.closest('[data-ckx]'))) { el.closest('.ckr').remove(); return; }
  if (!e.target.closest('.cpk')) { const b = $('#csug'); if (b) b.innerHTML = ''; }
@@ -968,8 +974,20 @@ frm.addEventListener('input', e => {
  if (el.dataset.lq !== undefined) { lines[Number(el.dataset.lq)].q = Math.max(1, Number(el.value) || 1); const b = $('#lines'); const t = frm.elements.total; if (t) t.value = money(lines.reduce((a, l) => a + l.p * l.q, 0)); el.closest('tr').querySelector('.num').textContent = clp(lines[Number(el.dataset.lq)].p * lines[Number(el.dataset.lq)].q); }
  if (el.dataset.lp !== undefined) { const d = el.value.replace(/\D/g, ''); el.value = d ? Number(d).toLocaleString('es-CL') : ''; const l = lines[Number(el.dataset.lp)]; l.p = Number(d) || 0; el.closest('tr').querySelector('.num').textContent = clp(l.p * l.q); const t = frm.elements.total; if (t) t.value = money(lines.reduce((a, x) => a + x.p * x.q, 0)); }
 });
-frm.addEventListener('change', e => {
+frm.addEventListener('change', async e => {
  const el = e.target;
+ if (el.dataset.adup !== undefined) {
+  const file = el.files && el.files[0]; if (!file) return;
+  if (file.size > 10 * 1024 * 1024) { toast('El archivo pesa más de 10 MB'); el.value = ''; return; }
+  const box = el.closest('.adj'), h = box.querySelector('input[type=hidden]'), lbl = el.closest('.adb'); lbl.classList.add('dis'); toast('Subiendo ' + file.name + '…');
+  try {
+   const fd = new FormData(); fd.append('file', file);
+   const r = await fetch(CFG.root + 'adjunto', {method: 'POST', credentials: 'same-origin', headers: {'X-WP-Nonce': CFG.nonce}, body: fd});
+   const j = await r.json(); if (!r.ok) throw new Error(j.message || 'HTTP ' + r.status);
+   const l = adjList(h.value); l.push({f: j.f, n: j.n}); h.value = JSON.stringify(l); box.querySelector('.adl').innerHTML = adjItems(l); toast('Adjunto listo. Recuerda guardar.');
+  } catch (err) { toast('No se pudo subir: ' + err.message); }
+  el.value = ''; lbl.classList.remove('dis'); return;
+ }
  if (el.dataset.lmol !== undefined) { lines[Number(el.dataset.lmol)].pid = Number(el.value); }
  if (el.name === 't' && el.closest('.rcr')) showRt(el.closest('.rcr'));
  if (el.name === 'tipo' && cur && cur.col === 'clientes') empToggle();

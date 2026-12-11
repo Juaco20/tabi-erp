@@ -153,3 +153,9 @@
 .tabi-erp .ckr input:not([type]){font:inherit;font-size:15px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 .tabi-erp .ckr .ic{width:36px;min-height:36px;font-size:18px}.tabi-erp .ck>.btn{justify-self:start;min-height:36px}
 .tabi-erp .rep{grid-column:1/-1}
+
+.tabi-erp .adj .adl{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
+.tabi-erp .adj .adr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid #d7e6e7;border-radius:10px;background:#f6fbfb}
+.tabi-erp .adj .adr a{color:#0E7C83;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabi-erp .adj .adb{align-self:flex-start;cursor:pointer}
+.tabi-erp .adj .adb.dis{opacity:.5;pointer-events:none}

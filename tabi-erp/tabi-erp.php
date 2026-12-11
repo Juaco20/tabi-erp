@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tabi ERP
  * Description: Gestión de Tabi Coffee: pedidos de WooCommerce en tiempo real, envíos, documentos, gastos, IVA y calendario de eventos.
-  * Version: 1.9.1
+  * Version: 1.10.0
  * Plugin URI: https://github.com/Juaco20/tabi-erp
  * Update URI: https://github.com/Juaco20/tabi-erp
  * Author: Tabi Coffee
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TABI_ERP_VERSION', '1.9.1' );
+define( 'TABI_ERP_VERSION', '1.10.0' );
 define( 'TABI_ERP_UPDATE_URL', 'https://raw.githubusercontent.com/Juaco20/tabi-erp/main/update.json' );
 define( 'TABI_ERP_DB_VERSION', '1' );
 
@@ -212,6 +212,7 @@ add_action(
 				'nonce' => wp_create_nonce( 'wp_rest' ),
 				'logo'  => $url . 'assets/logo.webp',
 				'woo'   => class_exists( 'WooCommerce' ),
+				'doc'   => admin_url( 'admin-post.php?action=tabi_erp_doc&_wpnonce=' . wp_create_nonce( 'tabi_erp_doc' ) ),
 			)
 		);
 	}
@@ -222,7 +223,7 @@ add_action(
 /* ------------------------------------------------------------------ */
 // Campos del ERP que se guardan en el pedido de WooCommerce (no tocan el pedido en sí).
 function tabi_erp_woo_fields() {
-	return array( 'entrega', 'entregaFecha', 'courier', 'costoEnvio', 'doc', 'folio', 'notas', 'abono', 'envio', 'pago', 'medio', 'blueOs' );
+	return array( 'adj', 'entrega', 'entregaFecha', 'courier', 'costoEnvio', 'doc', 'folio', 'notas', 'abono', 'envio', 'pago', 'medio', 'blueOs' );
 }
 
 function tabi_erp_map_order( $o ) {
@@ -1455,6 +1456,8 @@ function tabi_erp_clean( $data ) {
 			}
 		} elseif ( is_null( $v ) || is_bool( $v ) || is_int( $v ) || is_float( $v ) ) {
 			$out[ $k ] = $v;
+		} elseif ( 'adj' === $k && is_string( $v ) ) {
+			$out[ $k ] = tabi_erp_adj_clean( $v );
 		} elseif ( is_string( $v ) ) {
 			$out[ $k ] = sanitize_textarea_field( $v );
 		}
@@ -1462,11 +1465,110 @@ function tabi_erp_clean( $data ) {
 	return $out;
 }
 
+/* ------------------------------------------------------------------ */
+/* Adjuntos (respaldo de facturas, boletas y F29)                      */
+/* ------------------------------------------------------------------ */
+function tabi_erp_docs_dir() {
+	$up  = wp_upload_dir();
+	$dir = trailingslashit( $up['basedir'] ) . 'tabi-erp-docs';
+	if ( ! is_dir( $dir ) ) {
+		wp_mkdir_p( $dir );
+	}
+	if ( ! file_exists( $dir . '/.htaccess' ) ) {
+		file_put_contents( $dir . '/.htaccess', "Require all denied\nDeny from all\n" );
+	}
+	if ( ! file_exists( $dir . '/index.php' ) ) {
+		file_put_contents( $dir . '/index.php', "<?php // Silence is golden.\n" );
+	}
+	return $dir;
+}
+
+function tabi_erp_adj_clean( $json ) {
+	$a   = json_decode( $json, true );
+	$out = array();
+	foreach ( is_array( $a ) ? array_slice( $a, 0, 20 ) : array() as $x ) {
+		if ( is_array( $x ) && isset( $x['f'] ) && preg_match( '#^\d{4}/[A-Za-z0-9._-]{1,180}$#', (string) $x['f'] ) ) {
+			$out[] = array(
+				'f' => (string) $x['f'],
+				'n' => isset( $x['n'] ) ? sanitize_file_name( (string) $x['n'] ) : '',
+			);
+		}
+	}
+	return $out ? wp_json_encode( $out ) : '';
+}
+
+function tabi_erp_adj_ext() {
+	return array( 'pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic', 'xml' );
+}
+
+add_action(
+	'admin_post_tabi_erp_doc',
+	function () {
+		if ( ! tabi_erp_can() || ! wp_verify_nonce( isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '', 'tabi_erp_doc' ) ) {
+			wp_die( 'Sin permiso', '', array( 'response' => 403 ) );
+		}
+		$f = isset( $_GET['f'] ) ? (string) wp_unslash( $_GET['f'] ) : '';
+		if ( ! preg_match( '#^\d{4}/[A-Za-z0-9._-]{1,180}$#', $f ) ) {
+			wp_die( 'Archivo no válido', '', array( 'response' => 400 ) );
+		}
+		$path = tabi_erp_docs_dir() . '/' . $f;
+		if ( ! is_file( $path ) ) {
+			wp_die( 'No se encontró el archivo', '', array( 'response' => 404 ) );
+		}
+		$ext   = strtolower( pathinfo( $path, PATHINFO_EXTENSION ) );
+		$types = array( 'pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'heic' => 'image/heic', 'xml' => 'text/plain; charset=utf-8' );
+		nocache_headers();
+		header( 'Content-Type: ' . ( isset( $types[ $ext ] ) ? $types[ $ext ] : 'application/octet-stream' ) );
+		header( 'Content-Disposition: inline; filename="' . preg_replace( '/^[A-Za-z0-9]{12}-/', '', basename( $path ) ) . '"' );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Content-Length: ' . filesize( $path ) );
+		readfile( $path );
+		exit;
+	}
+);
+
 add_action(
 	'rest_api_init',
 	function () {
 		$ns   = 'tabi-erp/v1';
 		$perm = 'tabi_erp_can';
+
+		register_rest_route(
+			$ns,
+			'/adjunto',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => $perm,
+				'callback'            => function ( WP_REST_Request $req ) {
+					$files = $req->get_file_params();
+					$f     = isset( $files['file'] ) ? $files['file'] : null;
+					if ( ! $f || ! empty( $f['error'] ) || ! is_uploaded_file( $f['tmp_name'] ) ) {
+						return new WP_Error( 'tabi_erp_adj', 'No llegó el archivo', array( 'status' => 400 ) );
+					}
+					if ( $f['size'] > 10 * 1024 * 1024 ) {
+						return new WP_Error( 'tabi_erp_adj', 'El archivo pesa más de 10 MB', array( 'status' => 400 ) );
+					}
+					$name = sanitize_file_name( $f['name'] );
+					$ext  = strtolower( pathinfo( $name, PATHINFO_EXTENSION ) );
+					if ( ! in_array( $ext, tabi_erp_adj_ext(), true ) ) {
+						return new WP_Error( 'tabi_erp_adj', 'Solo PDF, imágenes o XML', array( 'status' => 400 ) );
+					}
+					$base = preg_replace( '/[^A-Za-z0-9._-]/', '-', pathinfo( $name, PATHINFO_FILENAME ) );
+					$base = substr( trim( $base, '.-' ), 0, 120 );
+					$sub  = gmdate( 'Y' );
+					$dir  = tabi_erp_docs_dir() . '/' . $sub;
+					wp_mkdir_p( $dir );
+					$file = wp_generate_password( 12, false ) . '-' . ( '' === $base ? 'documento' : $base ) . '.' . $ext;
+					if ( ! move_uploaded_file( $f['tmp_name'], $dir . '/' . $file ) ) {
+						return new WP_Error( 'tabi_erp_adj', 'No se pudo guardar el archivo', array( 'status' => 500 ) );
+					}
+					return array(
+						'f' => $sub . '/' . $file,
+						'n' => $name,
+					);
+				},
+			)
+		);
 
 		register_rest_route(
 			$ns,
