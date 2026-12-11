@@ -112,3 +112,25 @@
 .tabi-erp .tip .tt{color:#bfe9ea;margin-bottom:4px}.tabi-erp .tip .tr{display:flex;align-items:center;gap:8px}.tabi-erp .tip .tr i{width:12px;height:3px;border-radius:2px;flex:none}.tabi-erp .tip .tr b{font-size:14px}.tabi-erp .tip .tr span{color:#bfe9ea}
 @media(max-width:900px){.tabi-erp .dtop{grid-template-columns:minmax(0,1fr)}.tabi-erp .dk{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.tabi-erp .hbr{grid-template-columns:minmax(0,1fr)}.tabi-erp .hbr .hbl{display:flex;justify-content:space-between;gap:8px}.tabi-erp .fig{height:240px}}
+
+/* Inventario y selector de productos */
+.tabi-erp .sync{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;background:var(--wbg);border-radius:18px;padding:14px 18px;margin-bottom:20px}
+.tabi-erp .sync.on{background:var(--sky2)}.tabi-erp .sync strong{display:block;font-family:var(--disp);color:var(--ink)}.tabi-erp .sync .sm{color:var(--mut);display:block;max-width:70ch}
+.tabi-erp .lin{position:relative;display:grid;gap:6px}
+.tabi-erp #lq{font:inherit;font-size:16px;min-height:44px;border:1.5px solid var(--band);border-radius:10px;padding:8px 12px;width:100%}
+.tabi-erp #sug{display:grid;gap:2px}.tabi-erp #sug:empty{display:none}
+.tabi-erp .sg{display:flex;justify-content:space-between;gap:10px;text-align:left;border:0;background:var(--pn);border-radius:8px;padding:9px 12px;font:inherit;font-size:15px;cursor:pointer;color:var(--ink)}
+.tabi-erp .sg:hover,.tabi-erp .sg:focus-visible,.tabi-erp .sg.act{background:var(--sky2)}
+.tabi-erp .lt{width:100%;border-collapse:collapse;margin-top:4px}.tabi-erp .lt td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px;font-weight:400}
+.tabi-erp .lt td:first-child strong{display:block}.tabi-erp .lt select{font:inherit;font-size:13px;margin-top:4px;border:1px solid var(--line);border-radius:6px;padding:2px 4px;max-width:100%}
+.tabi-erp .lt input{width:5.5em;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:6px;min-height:36px}.tabi-erp .lt td:nth-child(3) input{width:7.5em}
+.tabi-erp .lt .ic{width:36px;min-height:36px;font-size:18px}
+.tabi-erp .lw{margin:6px 0 0;font-size:13px;color:var(--warn);font-weight:600}
+.tabi-erp .lro{font-weight:400;font-size:15px;background:var(--pn);border-radius:10px;padding:8px 10px}
+.tabi-erp .rc{display:grid;gap:12px}.tabi-erp .rcr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;border:1px solid var(--line);border-radius:14px;padding:12px}
+.tabi-erp .rcr>div:first-child{grid-column:1/-1}.tabi-erp .rcr small{display:block;color:var(--mut);font-size:12px}.tabi-erp .rcr .fld[hidden]{display:none}
+.tabi-erp .pp{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:6px}
+@media(max-width:600px){.tabi-erp .rcr{grid-template-columns:minmax(0,1fr)}.tabi-erp .lt td{display:inline-block;border:0}.tabi-erp .lt tr{display:block;border-bottom:1px solid var(--line);padding:4px 0}}
+.tabi-erp [hidden]{display:none!important}
+.tabi-erp .rc{grid-column:1/-1}
+.tabi-erp .rcr{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}

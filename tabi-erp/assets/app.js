@@ -24,7 +24,7 @@ const ENT = ['Por preparar','Preparando','Listo para retirar','Despachado','Entr
 const CAT = ['Café (grano / tostado)','Envases y etiquetas','Insumos (leche, vasos, tapas)','Combustible','Mantención Suzuki Carry','Envíos y courier','Comisiones (Mercado Pago, ML)','Marketing y publicidad','Equipos y utensilios','Permisos y trámites','Software y web','Otros'];
 const F = {
  pedidos: [{k:'fecha',l:'Fecha del pedido',t:'date',req:1},{k:'cliente',l:'Cliente',t:'text',req:1},{k:'contacto',l:'Contacto',t:'text',h:'Teléfono, correo o @'},{k:'canal',l:'Canal',t:'select',o:CANAL},
-  {k:'detalle',l:'Productos',t:'textarea',w:1,ph:'Ej: 2 × Grano 250 g, 1 × Molido 500 g'},{k:'total',l:'Total (IVA incluido)',t:'money',req:1},{k:'abono',l:'Monto ya pagado',t:'money',h:'Si es abono parcial'},
+  {k:'items',l:'Productos',t:'lineas',w:1},{k:'detalle',l:'Detalle o notas',t:'textarea',w:1,ph:'Opcional: lo que no esté en la lista de productos'},{k:'total',l:'Total (IVA incluido)',t:'money',req:1},{k:'abono',l:'Monto ya pagado',t:'money',h:'Si es abono parcial'},
   {k:'pago',l:'Estado de pago',t:'select',o:['Pendiente','Abonado','Pagado']},{k:'medio',l:'Medio de pago',t:'select',o:MEDIO},
   {k:'entrega',l:'Estado de entrega',t:'select',o:ENT},{k:'envio',l:'Forma de entrega',t:'select',o:['Retiro en Cantera Café','Blue Express','Despacho propio','Courier','Mercado Envíos','En evento / carro']},
   {k:'entregaFecha',l:'Fecha comprometida',t:'date'},{k:'blueOs',l:'OS Blue Express',t:'text',h:'N.º de orden de servicio: el estado se actualiza solo'},{k:'courier',l:'Otro courier y n.º de seguimiento',t:'text'},{k:'costoEnvio',l:'Costo de envío que pagas tú',t:'money'},
@@ -36,15 +36,17 @@ const F = {
   {k:'hora',l:'Hora de inicio',t:'time'},{k:'horaFin',l:'Hora de término',t:'time'},{k:'cliente',l:'Cliente',t:'text'},{k:'contacto',l:'Contacto',t:'text'},{k:'lugar',l:'Lugar',t:'text',w:1},
   {k:'tipo',l:'Tipo',t:'select',o:['Evento privado','Corporativo','Matrimonio','Feria / mercado','Calle','Otro']},{k:'personas',l:'Personas estimadas',t:'number'},
   {k:'monto',l:'Monto cotizado (IVA incluido)',t:'money'},{k:'abono',l:'Abono recibido',t:'money'},{k:'notas',l:'Notas',t:'textarea',w:1}],
+ inv: [{k:'nombre',l:'Café o producto',t:'text',req:1,w:1,ph:'Ej: Bolivia Karanavi'},{k:'unidad',l:'Se controla en',t:'select',o:[['g','Kilos (café a granel)'],['u','Unidades (cajas, accesorios)']]},{k:'minimo',l:'Stock mínimo',t:'number',step:'0.1',h:'En kg, o en unidades. Bajo esto te avisa.'},{k:'costo',l:'Costo por kg o por unidad',t:'money'},{k:'notas',l:'Notas',t:'textarea',w:1}],
+ movs: [{k:'o',l:'Café o producto',t:'select',req:1,o:() => S.inv.map(i => [i.id, i.nombre])},{k:'tipo',l:'Movimiento',t:'select',o:['Entrada (tostado o compra)','Merma','Conteo físico']},{k:'cant',l:'Cantidad',t:'number',step:'0.001',req:1,h:'En kg para café (0,25 = 250 g). En conteo físico, lo que hay en total.'},{k:'fecha',l:'Fecha',t:'date',req:1},{k:'nota',l:'Nota',t:'text',w:1,ph:'Ej: tueste lote 12, proveedor…'}],
  iva: [{k:'periodo',l:'Período (mes del IVA)',t:'month',req:1},{k:'fecha',l:'Fecha de pago',t:'date',req:1},{k:'monto',l:'IVA pagado',t:'money',req:1},{k:'ppm',l:'PPM pagado',t:'money'},{k:'folio',l:'Folio F29',t:'text'},{k:'notas',l:'Notas',t:'textarea',w:1}]
 };
 // En pedidos que vienen de la web solo se editan los datos de gestión; el resto lo manda WooCommerce.
 const WOO_EDIT = ['entrega','entregaFecha','envio','courier','costoEnvio','doc','folio','notas','abono','pago','medio','blueOs'];
-const TIT = {pedidos:'pedido', gastos:'gasto', eventos:'evento', iva:'pago de IVA (F29)'};
-const VIEWS = ['dashboard','pedidos','envios','eventos','gastos','iva'];
+const TIT = {pedidos:'pedido', gastos:'gasto', eventos:'evento', iva:'pago de IVA (F29)', inv:'café o producto', movs:'movimiento de inventario'};
+const VIEWS = ['dashboard','pedidos','inventario','envios','eventos','gastos','iva'];
 
 let lastSig = '', ready = false, month = today().slice(0, 7), view = 'resumen', pf = 'abiertos', q = '', cur = null, delArm = false, lastOk = null, polling = false;
-let S = {pedidos: [], gastos: [], eventos: [], iva: []};
+let S = {pedidos: [], gastos: [], eventos: [], iva: [], inv: [], movs: [], recetas: {}, catalogo: [], cfg: {}};
 let knownWoo = null; const fresh = new Set();
 
 /* ---------- Estructura ---------- */
@@ -52,7 +54,7 @@ root.innerHTML = `
 <header class="top"><div class="wrap"><div class="bar0">
  <div class="brand">${CFG.logo ? `<img src="${esc(CFG.logo)}" alt="Tabi Coffee" width="65" height="42">` : 'Tabi Coffee'}<span>Gestión</span><span class="live off" id="live"><i></i><span>Conectando…</span></span></div>
  <div class="acts"><button type="button" class="btn" data-new="eventos">+ Evento</button><button type="button" class="btn" data-new="gastos">+ Gasto</button><button type="button" class="btn pri" data-new="pedidos">+ Pedido</button></div></div>
- <nav id="tnav"><a href="#dashboard">Dashboard</a><a href="#pedidos">Pedidos</a><a href="#envios">Envíos Blue Express</a><a href="#eventos">Calendario</a><a href="#gastos">Gastos</a><a href="#iva">Documentos e IVA</a></nav>
+ <nav id="tnav"><a href="#dashboard">Dashboard</a><a href="#pedidos">Pedidos</a><a href="#inventario">Inventario</a><a href="#envios">Envíos Blue Express</a><a href="#eventos">Calendario</a><a href="#gastos">Gastos</a><a href="#iva">Documentos e IVA</a></nav>
  <div id="st" role="status"></div>
 </div></header>
 <main><div class="wrap" id="tmain"></div></main>
@@ -73,7 +75,7 @@ async function load(manual) {
  try {
   const d = await api('GET', 'data');
   const sig = JSON.stringify(d); const changed = sig !== lastSig; lastSig = sig;
-  S = {pedidos: d.pedidos || [], gastos: d.gastos || [], eventos: d.eventos || [], iva: d.iva || []};
+  S = {pedidos: d.pedidos || [], gastos: d.gastos || [], eventos: d.eventos || [], iva: d.iva || [], inv: d.inv || [], movs: d.movs || [], recetas: d.recetas || {}, catalogo: d.catalogo || [], cfg: d.cfg || {}};
   const woo = S.pedidos.filter(p => p.woo).map(p => p.id);
   if (knownWoo) {
    const nuevos = S.pedidos.filter(p => p.woo && !knownWoo.has(p.id));
@@ -208,6 +210,18 @@ function vDashboard() {
  const env = sum(m.P, 'costoEnvio'); if (env) gcat.push({l: 'Envíos anotados en pedidos', v: env}); gcat.sort((a, b) => b.v - a.v);
  const medio = grp(m.P, p => p.medio).map(([l, o]) => ({l, v: o.v, s: o.n + (o.n === 1 ? ' pedido' : ' pedidos')}));
  const forma = grp(m.P, p => p.envio).map(([l, o]) => ({l, v: o.n, s: clp(o.v)}));
+ // Formatos, moliendas y café por origen (web y manual)
+ const VMx = vmap(), fO = {}, mO = {}, oO = {};
+ m.P.forEach(p => (p.items || []).forEach(l => {
+  const info = VMx[l.pid] || {}, r = S.recetas && info.p ? S.recetas[info.p] : null, g = l.g || info.g || 0, q = Number(l.q) || 0;
+  const k = r && r.t === 'pack' ? 'Packs' : r && r.t === 'unidad' ? (r.a || l.n) : g ? sizeL(g) : 'Otros';
+  fO[k] = fO[k] || {v: 0, kg: 0, o: g || 99999}; fO[k].v += q; fO[k].kg += g * q;
+  if (l.mol) mO[l.mol] = (mO[l.mol] || 0) + q;
+  Object.entries(consumoLinea(l, VMx)).forEach(([o, c]) => { const i = invOf(o); if (i && i.unidad !== 'u') oO[i.nombre] = (oO[i.nombre] || 0) + c; });
+ }));
+ const formatos = Object.entries(fO).sort((a, b) => b[1].v - a[1].v).map(([l, o]) => ({l, v: o.v, s: o.kg ? fmtQ(o.kg, 'g') : ''}));
+ const moliendas = Object.entries(mO).sort((a, b) => b[1] - a[1]).map(([l, v]) => ({l, v}));
+ const origenes = Object.entries(oO).sort((a, b) => b[1] - a[1]).map(([l, v]) => ({l, v}));
  // Operación
  const abiertos = activos().filter(p => p.entrega !== 'Entregado');
  const ops = ['Por preparar', 'Preparando', 'Listo para retirar', 'Despachado'].map(e => ({l: e, v: abiertos.filter(p => (p.entrega || 'Por preparar') === e).length})).filter(r => r.v);
@@ -248,6 +262,8 @@ function vDashboard() {
   ${tabla(['Día', 'Este período', 'Período anterior'], cur.map((v, i) => [String(i + 1), clp(v), prev[i] !== undefined ? clp(prev[i]) : '—']).filter((r, i, a) => i % Math.ceil(a.length / 31) === 0 || i === a.length - 1))}</section>
  <section class="dcard"><h3>Ventas por canal</h3>${hbars(canal)}</section>
  <section class="dcard"><h3>Productos más vendidos <span class="mut sm">(tienda web)</span></h3>${hbars(prod, {vacio: 'Sin ventas web con detalle de productos en este período.'})}</section>
+ <section class="dcard"><h3>Formatos más vendidos</h3>${hbars(formatos, {fmt: n => n + (n === 1 ? ' unidad' : ' unidades'), lab: 'Unidades', vacio: 'Sin productos registrados en este período.'})}${moliendas.length ? `<h3 style="margin-top:18px">Moliendas</h3>${hbars(moliendas, {fmt: n => n + (n === 1 ? ' bolsa' : ' bolsas'), lab: 'Bolsas'})}` : ''}</section>
+ <section class="dcard"><h3>Café vendido por origen</h3>${hbars(origenes, {fmt: n => fmtQ(n, 'g'), lab: 'Café', vacio: 'Configura en Inventario qué café descuenta cada producto para ver esto.'})}</section>
  <section class="dcard"><h3>Gastos por categoría</h3>${hbars(gcat, {c: C_G, vacio: 'Sin gastos registrados en este período.'})}</section>
  <section class="dcard"><h3>Cómo pagan</h3>${hbars(medio)}<h3 style="margin-top:18px">Cómo reciben</h3>${hbars(forma, {fmt: n => n + (n === 1 ? ' pedido' : ' pedidos'), lab: 'Pedidos'})}</section>
  <section class="dcard"><h3>Operación hoy</h3>
@@ -430,18 +446,138 @@ function vIva() {
 function render() {
  const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : 'dashboard';
  root.querySelectorAll('#tnav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + view));
- main.innerHTML = {dashboard: vDashboard, pedidos: vPedidos, envios: vEnvios, eventos: vEventos, gastos: vGastos, iva: vIva}[view]();
+ main.innerHTML = {dashboard: vDashboard, pedidos: vPedidos, inventario: vInventario, envios: vEnvios, eventos: vEventos, gastos: vGastos, iva: vIva}[view]();
  hideTip(); dash();
+}
+
+/* ---------- Inventario ---------- */
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const fmtQ = (q, u) => u === 'u' ? (Math.round(q * 10) / 10).toLocaleString('es-CL') + ' u.' : (Math.abs(q) >= 1000 ? (q / 1000).toLocaleString('es-CL', {maximumFractionDigits: 2}) + ' kg' : Math.round(q).toLocaleString('es-CL') + ' g');
+const sizeL = g => !g ? '' : g >= 1000 ? (g / 1000).toLocaleString('es-CL') + ' kg' : g + ' g';
+const invOf = id => S.inv.find(i => i.id === id);
+function stockMap() { const m = {}; S.movs.forEach(x => { m[x.o] = (m[x.o] || 0) + (Number(x.q) || 0); }); return m; }
+function vmap() { const m = {}; (S.catalogo || []).forEach(p => p.sizes.forEach(z => z.vars.forEach(v => { m[v.id] = {p: p.pid, g: z.g, n: p.n}; }))); (S.catalogo || []).forEach(p => { if (!m[p.pid]) m[p.pid] = {p: p.pid, g: 0, n: p.n}; }); return m; }
+// Consumo de una línea, mismo cálculo que el servidor
+function consumoLinea(l, VM) {
+ const info = VM[l.pid]; const r = info && S.recetas ? S.recetas[info.p] : null; const out = {};
+ if (!r || !r.t || r.t === 'no') return out;
+ const q = Number(l.q) || 0;
+ if (r.t === 'origen' && r.o) { const g = info.g || l.g || r.g || 0; if (g) out[r.o] = g * q; }
+ else if (r.t === 'pack') (r.p || []).forEach(p => { out[p.o] = (out[p.o] || 0) + p.g * q; });
+ else if (r.t === 'unidad' && r.o) out[r.o] = q * (r.u || 1);
+ return out;
+}
+function vendido(desde) {
+ const VM = vmap(), out = {};
+ S.movs.filter(m => m.tipo === 'Venta' && m.fecha >= desde).forEach(m => { out[m.o] = (out[m.o] || 0) - Number(m.q || 0); });
+ return {out, VM};
+}
+
+function vInventario() {
+ const st = stockMap(), d30 = addD(today(), -29), {out: v30} = vendido(d30), cfg = S.cfg || {};
+ const items = [...S.inv].sort((a, b) => (a.unidad === 'u') - (b.unidad === 'u') || (b.activo !== false) - (a.activo !== false) || String(a.nombre).localeCompare(b.nombre));
+ const row = i => {
+  const s = st[i.id] || 0, min = (Number(i.minimo) || 0) * (i.unidad === 'u' ? 1 : 1000), dia = (v30[i.id] || 0) / 30;
+  const cob = dia > 0 ? Math.floor(s / dia) : null;
+  const est = s <= 0 ? pill('Agotado', 'p-w') : min && s < min ? pill('Bajo el mínimo', 'p-w') : pill('Con stock', 'p-ok');
+  return `<tr data-edit="inv:${esc(i.id)}"><td><strong>${esc(i.nombre)}</strong>${i.notas ? `<small>${esc(i.notas)}</small>` : ''}</td><td class="num"><b class="${s <= 0 ? 'neg' : ''}">${fmtQ(s, i.unidad)}</b></td><td class="num">${min ? fmtQ(min, i.unidad) : '—'}</td><td class="num">${v30[i.id] ? fmtQ(v30[i.id], i.unidad) : '—'}</td><td class="num">${cob === null ? '—' : cob > 365 ? '+1 año' : cob + ' días'}</td><td>${est}</td><td><button type="button" class="btn" data-mov="${esc(i.id)}">+ Entrada</button> <button type="button" class="btn" data-mov="${esc(i.id)}" data-tipo="Conteo físico">Contar</button></td></tr>`;
+ };
+ const g = S.inv.filter(i => i.unidad !== 'u'), totKg = g.reduce((a, i) => a + Math.max(0, st[i.id] || 0), 0);
+ const bajos = S.inv.filter(i => { const s = st[i.id] || 0, min = (Number(i.minimo) || 0) * (i.unidad === 'u' ? 1 : 1000); return s <= 0 || (min && s < min); });
+ const vend30 = g.reduce((a, i) => a + (v30[i.id] || 0), 0);
+ const valor = S.inv.reduce((a, i) => a + Math.max(0, st[i.id] || 0) * (Number(i.costo) || 0) / (i.unidad === 'u' ? 1 : 1000), 0);
+ const movs = [...S.movs].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.upd || 0) - (a.upd || 0)).slice(0, 30);
+ return `<div class="vh"><h2>Inventario</h2><div class="mnav"><button type="button" class="btn" data-recetas>Productos de la tienda</button><button type="button" class="btn" data-new="inv">+ Café o producto</button><button type="button" class="btn pri" data-mov="">+ Entrada de café</button></div></div>
+ <div class="sync ${cfg.sync ? 'on' : ''}"><div><strong>${cfg.sync ? 'La tienda web usa este inventario' : 'La tienda web todavía no usa este inventario'}</strong><span class="sm">${cfg.sync ? 'Cuando un café no alcanza para una bolsa, esa opción aparece agotada en tabicoffee.cl. Al registrar una entrada vuelve a estar disponible.' : 'Primero registra el stock real de cada café con “Contar”. Después activa la conexión: si la activas con el stock en cero, la tienda mostrará todo agotado.'}</span></div><button type="button" class="btn${cfg.sync ? '' : ' pri'}" data-sync="${cfg.sync ? 0 : 1}">${cfg.sync ? 'Desconectar' : 'Conectar con la tienda'}</button></div>
+ <div class="kpis">
+  <div class="kpi"><span class="sm">Café en stock</span><b>${fmtQ(totKg, 'g')}</b><span class="sm">${g.length} orígenes</span></div>
+  <div class="kpi"><span class="sm">Vendido últimos 30 días</span><b>${fmtQ(vend30, 'g')}</b><span class="sm">web y ventas directas</span></div>
+  <div class="kpi"><span class="sm">Por reponer</span><b class="${bajos.length ? 'neg' : ''}">${bajos.length}</b><span class="sm">${bajos.length ? esc(bajos.slice(0, 3).map(i => i.nombre).join(', ')) : 'todo sobre el mínimo'}</span></div>
+  <div class="kpi"><span class="sm">Valor del stock</span><b>${valor ? clp(valor) : '—'}</b><span class="sm">${valor ? 'a costo' : 'agrega el costo por kg'}</span></div>
+ </div>
+ ${S.inv.length ? `<table class="stack"><thead><tr><th>Café o producto</th><th class="num">Stock</th><th class="num">Mínimo</th><th class="num">Vendido 30 días</th><th class="num">Alcanza para</th><th>Estado</th><th></th></tr></thead><tbody>${items.map(row).join('')}</tbody></table>` : empty('Todavía no hay cafés en el inventario. Agrega cada origen con “+ Café o producto”.')}
+ <h3 style="margin-top:32px">Movimientos recientes</h3>
+ ${movs.length ? `<table class="stack"><thead><tr><th>Fecha</th><th>Café o producto</th><th>Movimiento</th><th class="num">Cantidad</th><th>Detalle</th></tr></thead><tbody>${movs.map(m => { const i = invOf(m.o) || {nombre: m.o, unidad: 'g'}; const manual = !/^mv-/.test(m.id); return `<tr${manual ? ` data-edit="movs:${esc(m.id)}"` : ''}><td>${fD(m.fecha)}</td><td>${esc(i.nombre)}</td><td>${esc(m.tipo || '')}</td><td class="num ${m.q < 0 ? 'neg' : ''}">${m.q > 0 ? '+' : ''}${fmtQ(m.q, i.unidad)}</td><td>${esc(m.nota || '')}</td></tr>`; }).join('')}</tbody></table>` : empty('Sin movimientos todavía.')}
+ <p class="note">Cada venta web pagada y cada pedido manual con productos descuenta solo; si un pedido se cancela, el café vuelve al stock. Las ventas web anteriores a ${cfg.inicio ? fD(iso(new Date(cfg.inicio * 1000))) : 'la creación del inventario'} no descuentan.</p>`;
+}
+
+/* Editor de productos en pedidos manuales */
+let lines = [];
+function catOpts() {
+ const st = stockMap(), VM = vmap(), out = [];
+ (S.catalogo || []).forEach(p => p.sizes.forEach(z => {
+  const v0 = z.vars[0]; const need = consumoLinea({pid: v0.id, q: 1}, VM);
+  const ok = Object.keys(need).length && Object.entries(need).every(([o, q]) => (st[o] || 0) >= q);
+  out.push({p, z, label: p.n + (z.g ? ' · ' + sizeL(z.g) : ''), key: norm(p.n + ' ' + p.full + ' ' + sizeL(z.g) + ' ' + (z.g || '')), ok});
+ }));
+ return out;
+}
+function linesHTML() {
+ if (!lines.length) return '<p class="sm mut" style="margin:6px 0 0">Todavía no hay productos en este pedido.</p>';
+ const st = stockMap(), VM = vmap(), need = {};
+ lines.forEach(l => Object.entries(consumoLinea(l, VM)).forEach(([o, q]) => { need[o] = (need[o] || 0) + q; }));
+ const falta = Object.entries(need).filter(([o, q]) => q > (st[o] || 0) + (cur && cur.rec ? 0 : 0));
+ return `<table class="lt"><tbody>${lines.map((l, i) => `<tr><td><strong>${esc(l.n)}</strong>${l.mols && l.mols.length > 1 ? `<select data-lmol="${i}" aria-label="Molienda">${l.mols.map(m => `<option value="${m.id}"${m.id === l.pid ? ' selected' : ''}>${esc(m.mol || 'Sin molienda')}</option>`).join('')}</select>` : ''}</td><td><input type="number" min="1" step="1" value="${l.q}" data-lq="${i}" aria-label="Cantidad"></td><td><input inputmode="numeric" value="${esc(money(l.p))}" data-lp="${i}" aria-label="Precio unitario"></td><td class="num">${clp(l.p * l.q)}</td><td><button type="button" class="btn ic" data-lx="${i}" aria-label="Quitar">×</button></td></tr>`).join('')}</tbody></table>${falta.length && !(cur && cur.rec) ? `<p class="lw">Ojo: no alcanza el stock de ${falta.map(([o]) => esc((invOf(o) || {}).nombre || o)).join(', ')}. Igual puedes guardar y quedará en negativo.</p>` : ''}`;
+}
+function drawLines() { const b = $('#lines'); if (b) b.innerHTML = linesHTML(); const t = frm.elements.total; if (t && lines.length) t.value = money(lines.reduce((a, l) => a + l.p * l.q, 0)); }
+function addLine(o) {
+ const mols = o.z.vars.map(v => ({id: v.id, mol: v.mol}));
+ const pref = mols.find(m => /grano/i.test(m.mol)) || mols[0];
+ const ex = lines.find(l => l.key === o.p.pid + ':' + o.z.g && l.pid === pref.id);
+ if (ex) ex.q++; else lines.push({key: o.p.pid + ':' + o.z.g, pid: pref.id, n: o.label, g: o.z.g, p: o.z.price || 0, q: 1, mols});
+ drawLines();
+}
+function sugg(q) {
+ const box = $('#sug'); if (!box) return;
+ const toks = norm(q).split(/\s+/).filter(Boolean); if (!toks.length) { box.innerHTML = ''; return; }
+ const L = catOpts().filter(o => toks.every(t => o.key.includes(t))).sort((a, b) => b.ok - a.ok || b.p.pub - a.p.pub).slice(0, 8);
+ sugg.list = L;
+ box.innerHTML = L.length ? L.map((o, i) => `<button type="button" class="sg${i ? '' : ' act'}" data-sg="${i}"><span>${esc(o.label)}</span><span class="sm ${o.ok ? 'mut' : 'neg'}">${o.ok ? '' : 'sin stock · '}${clp(o.z.price)}</span></button>`).join('') : '<div class="sm mut" style="padding:8px">Sin coincidencias. ¿Falta configurar el producto en Inventario → Productos de la tienda?</div>';
+}
+
+/* Productos de la tienda: qué descuenta cada uno */
+async function openRecetas() {
+ let d; try { d = await api('GET', 'recetas'); } catch (e) { toast('No se pudo cargar'); return; }
+ const R = d.recetas || {}; recetasState = {R, P: d.productos || []};
+ cur = {col: 'recetas'};
+ $('#dt').textContent = 'Productos de la tienda';
+ $('#dsub').textContent = 'Define qué café descuenta cada producto. Los cafés por origen descuentan según el tamaño de la bolsa (250 g, 500 g, 1 kg).';
+ const io = [['', '— elegir —'], ...S.inv.map(i => [i.id, i.nombre])];
+ const sel = (name, val, opts) => `<select name="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(val ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+ $('#fields').innerHTML = `<div class="rc w">${recetasState.P.map(p => { const r = R[p.pid] || {t: 'no'}; const pp = r.p || []; return `<div class="rcr" data-pid="${p.pid}"><div><strong>${esc(p.n)}</strong><small>${p.pub ? '' : 'No publicado · '}${p.tipo === 'variable' ? 'con variantes' : 'simple'}</small></div>
+ <label class="fld"><span>Nombre corto</span><input name="a" value="${esc(r.a || '')}" placeholder="Ej: Bolivia Karanavi"></label>
+ <label class="fld"><span>Descuenta</span>${sel('t', r.t, [['no', 'No descuenta stock'], ['origen', 'Un café, según tamaño'], ['pack', 'Pack de varios cafés'], ['unidad', 'Unidades de un producto']])}</label>
+ <label class="fld rt-o"><span>Café o producto</span>${sel('o', r.o, io)}</label>
+ <label class="fld rt-p"><span>Pack: café 1 y gramos</span><span class="pp">${sel('p0o', pp[0] && pp[0].o, io)}<input name="p0g" type="number" min="0" value="${pp[0] ? pp[0].g : ''}" placeholder="g"></span></label>
+ <label class="fld rt-p"><span>Pack: café 2 y gramos</span><span class="pp">${sel('p1o', pp[1] && pp[1].o, io)}<input name="p1g" type="number" min="0" value="${pp[1] ? pp[1].g : ''}" placeholder="g"></span></label>
+ </div>`; }).join('')}</div>`;
+ $('#fields').querySelectorAll('.rcr').forEach(showRt);
+ $('#del').hidden = true; dlg.showModal();
+}
+let recetasState = null;
+function showRt(r) { const t = r.querySelector('[name=t]').value; r.querySelectorAll('.rt-o').forEach(x => x.hidden = !(t === 'origen' || t === 'unidad')); r.querySelectorAll('.rt-p').forEach(x => x.hidden = t !== 'pack'); }
+async function saveRecetas() {
+ const out = {};
+ $('#fields').querySelectorAll('.rcr').forEach(r => {
+  const g = n => r.querySelector(`[name=${n}]`).value.trim();
+  const t = g('t'), c = {t, a: g('a')};
+  if (t === 'origen' || t === 'unidad') c.o = g('o');
+  if (t === 'pack') c.p = [[g('p0o'), g('p0g')], [g('p1o'), g('p1g')]].filter(([o, gg]) => o && Number(gg) > 0).map(([o, gg]) => ({o, g: Number(gg)}));
+  out[r.dataset.pid] = c;
+ });
+ dlg.close();
+ try { await api('POST', 'recetas', {recetas: out}); toast('Productos guardados'); load(true); } catch (e) { toast('No se pudo guardar'); }
 }
 
 /* ---------- Formularios ---------- */
 const money = v => v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('es-CL');
 function field(f, v, off) {
  const id = 'tf_' + f.k, val = v ?? '', dis = off ? ' disabled' : ''; let inp;
- if (f.t === 'select') { const opts = f.o.includes(val) || val === '' ? f.o : [val, ...f.o]; inp = `<select id="${id}" name="${f.k}"${dis}>${opts.map(o => `<option${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`; }
+ if (f.t === 'lineas') return `<div class="fld w"><span>${esc(f.l)}</span>${off ? `<div class="lro">${(v || []).map(l => `<div>${esc(l.q)} × ${esc(l.n)}${l.mol ? ' · ' + esc(l.mol) : ''}</div>`).join('') || '—'}</div>` : `<div class="lin"><input id="lq" type="search" autocomplete="off" placeholder="Agregar producto: escribe “bol 250”, “perú 1 kg”, “drip”…"><div id="sug"></div><div id="lines"></div></div>`}</div>`;
+ if (f.t === 'select') { let raw = typeof f.o === 'function' ? f.o() : f.o; raw = raw.map(o => Array.isArray(o) ? o : [o, o]); if (val !== '' && !raw.some(o => o[0] === val)) raw = [[val, val], ...raw]; inp = `<select id="${id}" name="${f.k}"${dis}>${raw.map(([ov, ol]) => `<option value="${esc(ov)}"${ov === val ? ' selected' : ''}>${esc(ol)}</option>`).join('')}</select>`; }
  else if (f.t === 'textarea') inp = `<textarea id="${id}" name="${f.k}" rows="2" placeholder="${esc(f.ph || '')}"${dis}>${esc(val)}</textarea>`;
  else if (f.t === 'money') inp = `<input id="${id}" name="${f.k}" inputmode="numeric" autocomplete="off" data-money value="${esc(money(val))}" placeholder="$0"${dis}>`;
- else inp = `<input id="${id}" name="${f.k}" type="${f.t}" value="${esc(val)}"${f.t === 'number' ? ' min="0" inputmode="numeric"' : ''}${dis}>`;
+ else inp = `<input id="${id}" name="${f.k}" type="${f.t}" value="${esc(val)}"${f.t === 'number' ? ` min="0" step="${f.step || 1}" inputmode="decimal"` : ''}${f.ph ? ` placeholder="${esc(f.ph)}"` : ''}${dis}>`;
  return `<label class="fld${f.w ? ' w' : ''}" for="${id}"><span>${esc(f.l)}${f.req && !off ? '&nbsp;*' : ''}</span>${inp}${f.h ? `<span class="h">${esc(f.h)}</span>` : ''}</label>`;
 }
 function defaults(col) {
@@ -449,6 +585,8 @@ function defaults(col) {
  if (col === 'pedidos') return {fecha: t, canal: 'WhatsApp', pago: 'Pendiente', medio: 'Mercado Pago', entrega: 'Por preparar', envio: 'Retiro en Cantera Café', doc: 'Por emitir'};
  if (col === 'gastos') return {fecha: t, doc: 'Factura', estado: 'Pagado', medio: 'Transferencia'};
  if (col === 'eventos') return {fecha: t, estado: 'Posible', tipo: 'Evento privado'};
+ if (col === 'inv') return {unidad: 'g'};
+ if (col === 'movs') return {fecha: t, tipo: 'Entrada (tostado o compra)', o: S.inv[0] ? S.inv[0].id : ''};
  const s = ivaMes(month).saldo; return {periodo: month, fecha: t, monto: s > 0 ? s : ''};
 }
 function openForm(col, id, pre) {
@@ -459,15 +597,19 @@ function openForm(col, id, pre) {
  const wu = isWoo ? safeUrl(rec.wooUrl) : '';
  $('#dsub').innerHTML = isWoo ? `Estado en WooCommerce: ${esc(rec.wooStatus)}${rec.envioWoo ? ' · ' + esc(rec.envioWoo) : ''}${wu ? ` · <a href="${esc(wu)}">Abrir en WooCommerce</a>` : ''}` : '';
  $('#fields').innerHTML = F[col].map(f => field(f, v[f.k], isWoo && !WOO_EDIT.includes(f.k))).join('');
+ if (col === 'pedidos' && !isWoo) { const VM = vmap(); lines = (v.items || []).map(l => { const info = VM[l.pid] || {}; const cp = (S.catalogo || []).find(p => p.pid === info.p); const z = cp ? cp.sizes.find(z => z.g === (info.g || 0)) : null; return {key: (info.p || l.pid) + ':' + (info.g || 0), pid: l.pid, n: l.n, g: l.g, p: l.q ? Math.round((l.t || 0) / l.q) : 0, q: l.q, mols: z ? z.vars.map(x => ({id: x.id, mol: x.mol})) : []}; }); drawLines(); }
+ if (col === 'movs' && rec && rec.cant !== undefined) frm.elements.cant.value = rec.cant;
  const del = $('#del'); del.hidden = !id || isWoo; del.textContent = 'Eliminar'; delArm = false;
  dlg.showModal();
 }
 frm.addEventListener('input', e => { const el = e.target; if (el.matches('[data-money]')) { const d = el.value.replace(/\D/g, ''); el.value = d ? Number(d).toLocaleString('es-CL') : ''; } });
 frm.addEventListener('submit', async e => {
  e.preventDefault(); if (!cur) return;
+ if (cur.col === 'recetas') return saveRecetas();
  const isWoo = !!(cur.rec && cur.rec.woo); const o = {}; let bad = null;
  for (const f of F[cur.col]) {
   if (isWoo && !WOO_EDIT.includes(f.k)) continue;
+  if (f.t === 'lineas') { o.items = lines.map(l => { const m = (l.mols || []).find(x => x.id === l.pid); return {pid: l.pid, n: l.n, q: l.q, t: l.p * l.q, g: l.g, mol: m ? m.mol : ''}; }); continue; }
   const el = frm.elements[f.k]; let v;
   if (f.t === 'money') v = el.value.trim() === '' ? null : parseInt(el.value.replace(/\D/g, ''), 10) || 0;
   else if (f.t === 'number') v = el.value === '' ? null : Number(el.value);
@@ -475,6 +617,8 @@ frm.addEventListener('submit', async e => {
   if (f.req && (v === null || v === '')) bad = bad || el; o[f.k] = v;
  }
  if (bad) { bad.focus(); toast('Completa los campos con *'); return; }
+ if (cur.col === 'pedidos' && !isWoo && o.items && o.items.length && !o.detalle) o.detalle = o.items.map(l => l.q + ' × ' + l.n + (l.mol ? ' (' + l.mol + ')' : '')).join(', ');
+ if (cur.col === 'movs') { const i = invOf(o.o); if (!i) { toast('Elige un café o producto'); return; } const amt = (Number(o.cant) || 0) * (i.unidad === 'u' ? 1 : 1000); const actual = (stockMap()[o.o] || 0) - (cur.rec && cur.rec.o === o.o ? Number(cur.rec.q) || 0 : 0); o.q = /^Entrada/.test(o.tipo) ? amt : o.tipo === 'Merma' ? -amt : amt - actual; }
  const {col, id, rec} = cur; dlg.close();
  try {
   if (isWoo) { if (o.pago === 'Pagado') o.abono = rec.total; await api('POST', 'woo/' + rec.woo, o); }
@@ -487,6 +631,27 @@ frm.addEventListener('submit', async e => {
  } catch (err) { toast('No se pudo guardar'); }
 });
 $('#cancel').addEventListener('click', () => dlg.close());
+frm.addEventListener('click', e => {
+ let el;
+ if ((el = e.target.closest('[data-sg]'))) { const o = (sugg.list || [])[Number(el.dataset.sg)]; if (o) { addLine(o); const q = $('#lq'); q.value = ''; sugg(''); q.focus(); } return; }
+ if ((el = e.target.closest('[data-lx]'))) { lines.splice(Number(el.dataset.lx), 1); drawLines(); }
+});
+frm.addEventListener('input', e => {
+ const el = e.target;
+ if (el.id === 'lq') return sugg(el.value);
+ if (el.dataset.lq !== undefined) { lines[Number(el.dataset.lq)].q = Math.max(1, Number(el.value) || 1); const b = $('#lines'); const t = frm.elements.total; if (t) t.value = money(lines.reduce((a, l) => a + l.p * l.q, 0)); el.closest('tr').querySelector('.num').textContent = clp(lines[Number(el.dataset.lq)].p * lines[Number(el.dataset.lq)].q); }
+ if (el.dataset.lp !== undefined) { const d = el.value.replace(/\D/g, ''); el.value = d ? Number(d).toLocaleString('es-CL') : ''; const l = lines[Number(el.dataset.lp)]; l.p = Number(d) || 0; el.closest('tr').querySelector('.num').textContent = clp(l.p * l.q); const t = frm.elements.total; if (t) t.value = money(lines.reduce((a, x) => a + x.p * x.q, 0)); }
+});
+frm.addEventListener('change', e => {
+ const el = e.target;
+ if (el.dataset.lmol !== undefined) { lines[Number(el.dataset.lmol)].pid = Number(el.value); }
+ if (el.name === 't' && el.closest('.rcr')) showRt(el.closest('.rcr'));
+});
+frm.addEventListener('keydown', e => {
+ if (e.target.id !== 'lq') return;
+ if (e.key === 'Enter') { e.preventDefault(); const o = (sugg.list || [])[0]; if (o && e.target.value.trim()) { addLine(o); e.target.value = ''; sugg(''); } }
+ if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ''; sugg(''); }
+});
 $('#del').addEventListener('click', async () => {
  if (!cur || !cur.id) return;
  if (!delArm) { delArm = true; $('#del').textContent = '¿Seguro? Toca otra vez'; return; }
@@ -517,6 +682,9 @@ function exportar(k) {
 root.addEventListener('click', e => {
  const t = e.target; if (t.closest('dialog')) return; if (t.closest('select')) return;
  let el;
+ if ((el = t.closest('[data-mov]'))) { if (!S.inv.length) { toast('Primero agrega un café al inventario'); return; } return openForm('movs', null, el.dataset.mov ? {o: el.dataset.mov, ...(el.dataset.tipo ? {tipo: el.dataset.tipo} : {})} : {}); }
+ if ((el = t.closest('[data-recetas]'))) return openRecetas();
+ if ((el = t.closest('[data-sync]'))) { const on = el.dataset.sync === '1'; if (on && !S.movs.length) { toast('Primero registra el stock de cada café'); return; } el.disabled = true; return api('POST', 'inv/config', {sync: on}).then(r => { toast(on ? 'Tienda conectada: ' + r.actualizados + ' opciones actualizadas' : 'Tienda desconectada'); return load(true); }).catch(() => toast('No se pudo cambiar')).finally(() => { el.disabled = false; }); }
  if ((el = t.closest('[data-m]'))) return shift(Number(el.dataset.m));
  if ((el = t.closest('[data-new]'))) return openForm(el.dataset.new);
  if ((el = t.closest('[data-venta]'))) {
