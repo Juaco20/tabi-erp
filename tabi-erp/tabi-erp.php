@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tabi ERP
  * Description: Gestión de Tabi Coffee: pedidos de WooCommerce en tiempo real, envíos, documentos, gastos, IVA y calendario de eventos.
-  * Version: 1.8.2
+  * Version: 1.9.0
  * Plugin URI: https://github.com/Juaco20/tabi-erp
  * Update URI: https://github.com/Juaco20/tabi-erp
  * Author: Tabi Coffee
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TABI_ERP_VERSION', '1.8.2' );
+define( 'TABI_ERP_VERSION', '1.9.0' );
 define( 'TABI_ERP_UPDATE_URL', 'https://raw.githubusercontent.com/Juaco20/tabi-erp/main/update.json' );
 define( 'TABI_ERP_DB_VERSION', '1' );
 
@@ -1281,6 +1281,11 @@ function tabi_erp_reporte_html( $mes ) {
 			$cp += (float) ( isset( $cst['empEnvio'] ) ? $cst['empEnvio'] : 0 );
 		}
 		if ( $ok ) {
+			$md  = strtolower( isset( $p['medio'] ) ? (string) $p['medio'] : '' );
+			$pct = preg_match( '/mercado ?libre/', $md ) ? ( isset( $cst['comML'] ) ? $cst['comML'] : 13 ) : ( preg_match( '/mercado ?pago/', $md ) ? ( isset( $cst['comMP'] ) ? $cst['comMP'] : 3.19 ) : ( preg_match( '/sumup|tarjeta|d[eé]bito|cr[eé]dito|webpay|flow|transbank/u', $md ) ? ( isset( $cst['comSumUp'] ) ? $cst['comSumUp'] : 2.19 ) : ( preg_match( '/transfer|efectivo|cash/', $md ) ? 0 : ( isset( $cst['comOtro'] ) ? $cst['comOtro'] : 0 ) ) ) );
+			$cp += (float) $p['total'] * (float) $pct / 100;
+		}
+		if ( $ok ) {
 			$costo += $cp;
 			$netoc += (float) $p['total'] / 1.19;
 		}
@@ -1330,7 +1335,7 @@ function tabi_erp_reporte_html( $mes ) {
 	$h     .= $fila( 'Ticket promedio', count( $peds ) ? tabi_erp_clp( $ventas / count( $peds ) ) : '—' );
 	$h     .= $fila( 'Gastos registrados', tabi_erp_clp( $gastos ) );
 	$h     .= $fila( 'Resultado (ventas − gastos)', tabi_erp_clp( $ventas - $gastos ) );
-	$h     .= $fila( 'Costo de lo vendido (café, envase, etiqueta y empaque de envío)', $netoc ? tabi_erp_clp( $costo ) : 'sin datos de costo' );
+	$h     .= $fila( 'Costo de lo vendido (café, envase, etiqueta, empaque y comisiones)', $netoc ? tabi_erp_clp( $costo ) : 'sin datos de costo' );
 	$h     .= $fila( 'Margen bruto (sin IVA)', null === $margen ? '—' : round( $margen ) . ' %' );
 	$h     .= $fila( 'Eventos confirmados o realizados', (string) count( $evs ) );
 	$h     .= '</table>';

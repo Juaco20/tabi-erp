@@ -230,6 +230,8 @@ function vDashboard() {
    const k = r && r.t === 'pack' ? 'Packs' : r && r.t === 'unidad' ? (r.a || l.n) : g ? sizeL(g) : 'Otros';
    const c = costoLinea(l, VMx) || 0; mg[k] = mg[k] || {u: 0, v: 0, c: 0}; mg[k].u += Number(l.q) || 0; mg[k].v += (l.t || 0) / 1.19; mg[k].c += c; }); });
  const empE = m.P.reduce((a, p) => a + (costoPedido(p, VMx) === null ? 0 : empaqueEnvio(p.envio)), 0);
+ const comE = m.P.reduce((a, p) => a + (costoPedido(p, VMx) === null ? 0 : comision(p.total, p.medio)), 0);
+ if (comE) mg['Comisiones de pago'] = {u: m.P.filter(p => costoPedido(p, VMx) !== null && comision(p.total, p.medio)).length, v: 0, c: comE};
  if (empE) mg['Empaque de envíos'] = {u: m.P.filter(p => costoPedido(p, VMx) !== null && empaqueEnvio(p.envio)).length, v: 0, c: empE};
  const margenes = Object.entries(mg).sort((a, b) => b[1].v - a[1].v);
  const formatos = Object.entries(fO).sort((a, b) => b[1].v - a[1].v).map(([l, o]) => ({l, v: o.v, s: o.kg ? fmtQ(o.kg, 'g') : ''}));
@@ -491,7 +493,7 @@ function render() {
 
 /* ---------- Costos, margen, tuestes, lotes ---------- */
 const AJ = id => S.ajustes.find(a => a.id === id) || {};
-const CST = () => { const a = {env250: 0, env500: 0, env1000: 0, envPack: 0, etiqueta: 0, frescuraDias: 30, ...AJ('costos')}; ['250', '500', '1000', 'Pack'].forEach(k => { if (a['et' + k] === undefined || a['et' + k] === null || a['et' + k] === '') a['et' + k] = Number(a.etiqueta) || 0; }); return a; };
+const CST = () => { const a = {env250: 0, env500: 0, env1000: 0, envPack: 0, etiqueta: 0, frescuraDias: 30, comMP: 3.19, comSumUp: 2.19, comML: 13, comOtro: 0, ...AJ('costos')}; ['250', '500', '1000', 'Pack'].forEach(k => { if (a['et' + k] === undefined || a['et' + k] === null || a['et' + k] === '') a['et' + k] = Number(a.etiqueta) || 0; }); return a; };
 // Costo (sin IVA) de una línea: café usado × costo por kg + envase y etiqueta según formato. null si no se puede calcular.
 function costoLinea(l, VM) {
  const info = VM[l.pid]; const r = info && S.recetas ? S.recetas[info.p] : null;
@@ -505,10 +507,20 @@ function costoLinea(l, VM) {
 function costoPedido(p, VM) {
  if (!p.items || !p.items.length) return null; let t = 0;
  for (const l of p.items) { const c = costoLinea(l, VM); if (c === null) return null; t += c; }
- return t + empaqueEnvio(p.envio);
+ return t + empaqueEnvio(p.envio) + comision(p.total, p.medio);
 }
 const ENVIA = ['Blue Express', 'Courier', 'Despacho propio', 'Mercado Envíos'];
 const empaqueEnvio = envio => ENVIA.includes(envio) ? (Number(CST().empEnvio) || 0) : 0;
+// Comisión (sin IVA) que cobra el medio de pago sobre el total del pedido
+function comisionPct(medio) {
+ const c = CST(), m = String(medio || '').toLowerCase();
+ if (/mercado ?libre/.test(m)) return Number(c.comML) || 0;
+ if (/mercado ?pago/.test(m)) return Number(c.comMP) || 0;
+ if (/sumup|tarjeta|d[eé]bito|cr[eé]dito|webpay|flow|transbank/.test(m)) return Number(c.comSumUp) || 0;
+ if (/transfer|efectivo|cash/.test(m)) return 0;
+ return Number(c.comOtro) || 0;
+}
+const comision = (total, medio) => Math.round((Number(total) || 0) * comisionPct(medio) / 100);
 const pnum = p => p.num || (p.woo ? 'Web #' + p.numero : '');
 
 // Lotes por café (primero en entrar, primero en salir)
@@ -569,14 +581,14 @@ function resultadoEvento(e) {
 }
 
 /* ---------- Ajustes ---------- */
-const AJ_F = [{k:'_e',l:'Envases y etiquetas (costo por unidad, sin IVA)',t:'sep'},{k:'env250',l:'Bolsa 250 g',t:'money'},{k:'et250',l:'Etiqueta bolsa 250 g',t:'money'},{k:'env500',l:'Bolsa 500 g',t:'money'},{k:'et500',l:'Etiqueta bolsa 500 g',t:'money'},{k:'env1000',l:'Bolsa 1 kg',t:'money'},{k:'et1000',l:'Etiqueta bolsa 1 kg',t:'money'},{k:'envPack',l:'Caja o envase de pack',t:'money',h:'Incluye las bolsas del pack si no las cuentas aparte'},{k:'etPack',l:'Etiquetas del pack (todas)',t:'money'},{k:'empEnvio',l:'Empaque de despacho por pedido enviado',t:'money',h:'Caja, relleno, cinta. Se suma a cada pedido por Blue Express, courier o despacho; no a retiros ni eventos.'},{k:'_r',l:'Frescura y reporte',t:'sep'},{k:'frescuraDias',l:'Avisar cuando un café lleve más de (días tostado)',t:'number'},{k:'reporteOn',l:'Reporte mensual por correo',t:'select',o:[['1','Activado'],['','Desactivado']]},{k:'reporteEmail',l:'Correo para el reporte',t:'text',ph:'Si lo dejas vacío, va al correo del sitio'},{k:'checklist',l:'Checklist base de eventos (un ítem por línea)',t:'textarea',w:1}];
+const AJ_F = [{k:'_e',l:'Envases y etiquetas (costo por unidad, sin IVA)',t:'sep'},{k:'env250',l:'Bolsa 250 g',t:'money'},{k:'et250',l:'Etiqueta bolsa 250 g',t:'money'},{k:'env500',l:'Bolsa 500 g',t:'money'},{k:'et500',l:'Etiqueta bolsa 500 g',t:'money'},{k:'env1000',l:'Bolsa 1 kg',t:'money'},{k:'et1000',l:'Etiqueta bolsa 1 kg',t:'money'},{k:'envPack',l:'Caja o envase de pack',t:'money',h:'Incluye las bolsas del pack si no las cuentas aparte'},{k:'etPack',l:'Etiquetas del pack (todas)',t:'money'},{k:'empEnvio',l:'Empaque de despacho por pedido enviado',t:'money',h:'Caja, relleno, cinta. Se suma a cada pedido por Blue Express, courier o despacho; no a retiros ni eventos.'},{k:'_c',l:'Comisiones por medio de pago (% sin IVA sobre el total cobrado)',t:'sep'},{k:'comMP',l:'Mercado Pago (web, link)',t:'number',step:'0.01',h:'Tasa general 3,19 % al instante; 2,89 % a 10 días'},{k:'comSumUp',l:'SumUp / tarjeta',t:'number',step:'0.01'},{k:'comML',l:'Mercado Libre',t:'number',step:'0.01',h:'Revisa el cargo por venta de tu publicación'},{k:'comOtro',l:'Otros medios',t:'number',step:'0.01',h:'Transferencia y efectivo no tienen comisión'},{k:'_r',l:'Frescura y reporte',t:'sep'},{k:'frescuraDias',l:'Avisar cuando un café lleve más de (días tostado)',t:'number'},{k:'reporteOn',l:'Reporte mensual por correo',t:'select',o:[['1','Activado'],['','Desactivado']]},{k:'reporteEmail',l:'Correo para el reporte',t:'text',ph:'Si lo dejas vacío, va al correo del sitio'},{k:'checklist',l:'Checklist base de eventos (un ítem por línea)',t:'textarea',w:1}];
 let respCfg = null;
 function vAjustes() {
  if (!respCfg && !vAjustes.f) { vAjustes.f = 1; api('GET', 'respaldo').then(c => { respCfg = c; if (view === 'ajustes') render(); }).catch(() => {}); }
  const c = CST(), r = respCfg;
  return `<div class="vh"><h2>Ajustes</h2></div>
  <div class="cols">
- <section class="card"><h3>Envases y etiquetas</h3><p class="sm mut">Con esto y el costo por kilo de cada café, el ERP calcula el margen de cada producto y pedido.</p><div class="mini"><div><b>${clp(c.env250 + c.et250)}</b><span>250 g: bolsa ${clp(c.env250)} + etiqueta ${clp(c.et250)}</span></div><div><b>${clp(c.env500 + c.et500)}</b><span>500 g: bolsa ${clp(c.env500)} + etiqueta ${clp(c.et500)}</span></div><div><b>${clp(c.env1000 + c.et1000)}</b><span>1 kg: bolsa ${clp(c.env1000)} + etiqueta ${clp(c.et1000)}</span></div><div><b>${clp(c.envPack + c.etPack)}</b><span>pack: caja ${clp(c.envPack)} + etiquetas ${clp(c.etPack)}</span></div><div><b>${clp(c.empEnvio || 0)}</b><span>empaque por pedido enviado</span></div></div><button type="button" class="btn pri" data-aj>Editar costos y reporte</button></section>
+ <section class="card"><h3>Envases y etiquetas</h3><p class="sm mut">Con esto y el costo por kilo de cada café, el ERP calcula el margen de cada producto y pedido.</p><div class="mini"><div><b>${clp(c.env250 + c.et250)}</b><span>250 g: bolsa ${clp(c.env250)} + etiqueta ${clp(c.et250)}</span></div><div><b>${clp(c.env500 + c.et500)}</b><span>500 g: bolsa ${clp(c.env500)} + etiqueta ${clp(c.et500)}</span></div><div><b>${clp(c.env1000 + c.et1000)}</b><span>1 kg: bolsa ${clp(c.env1000)} + etiqueta ${clp(c.et1000)}</span></div><div><b>${clp(c.envPack + c.etPack)}</b><span>pack: caja ${clp(c.envPack)} + etiquetas ${clp(c.etPack)}</span></div><div><b>${clp(c.empEnvio || 0)}</b><span>empaque por pedido enviado</span></div><div><b>${String(c.comMP).replace('.', ',')} %</b><span>Mercado Pago · SumUp ${String(c.comSumUp).replace('.', ',')} % · ML ${String(c.comML).replace('.', ',')} %</span></div></div><button type="button" class="btn pri" data-aj>Editar costos y reporte</button></section>
  <section class="card"><h3>Reporte mensual</h3><p class="sm mut">${c.reporteOn ? 'Activado: el día 1 de cada mes llega a ' + esc(c.reporteEmail || 'el correo del sitio') + ' el resumen del mes anterior.' : 'Desactivado. Actívalo en “Editar costos y reporte”.'}</p><div class="filt"><button type="button" class="btn" data-rep="ver">Ver reporte del mes pasado</button><button type="button" class="btn" data-rep="env">Enviármelo ahora</button></div></section>
  <section class="card"><h3>Respaldo en GitHub</h3><p class="sm mut">${r ? (r.activo && r.tieneToken ? 'Activado: cada semana se guarda una copia completa en ' + esc(r.repo) + '.' : 'Todavía no está activo.') + (r.ultimo ? ' Último: ' + esc(r.ultimo) + ' · ' + esc(r.resultado) : '') : 'Cargando…'}</p><div class="filt"><button type="button" class="btn pri" data-resp="cfg">Configurar</button><button type="button" class="btn" data-resp="ya">Respaldar ahora</button></div></section>
  <section class="card"><h3>Blue Express</h3><p class="sm mut">Credenciales de la API, origen del retiro y pesos por formato.</p><button type="button" class="btn" data-bluecfg>Ajustes Blue Express</button></section>
@@ -787,7 +799,7 @@ function linesHTML() {
  const st = stockMap(), VM = vmap(), need = {};
  lines.forEach(l => Object.entries(consumoLinea(l, VM)).forEach(([o, q]) => { need[o] = (need[o] || 0) + q; }));
  const falta = Object.entries(need).filter(([o, q]) => q > (st[o] || 0) + (cur && cur.rec ? 0 : 0));
- return `<table class="lt"><tbody>${lines.map((l, i) => `<tr><td><strong>${esc(l.n)}</strong>${l.mols && l.mols.length > 1 ? `<select data-lmol="${i}" aria-label="Molienda">${l.mols.map(m => `<option value="${m.id}"${m.id === l.pid ? ' selected' : ''}>${esc(m.mol || 'Sin molienda')}</option>`).join('')}</select>` : ''}</td><td><input type="number" min="1" step="1" value="${l.q}" data-lq="${i}" aria-label="Cantidad"></td><td><input inputmode="numeric" value="${esc(money(l.p))}" data-lp="${i}" aria-label="Precio unitario"></td><td class="num">${clp(l.p * l.q)}</td><td><button type="button" class="btn ic" data-lx="${i}" aria-label="Quitar">×</button></td></tr>`).join('')}</tbody></table>${falta.length && !(cur && cur.rec) ? `<p class="lw">Ojo: no alcanza el stock de ${falta.map(([o]) => esc((invOf(o) || {}).nombre || o)).join(', ')}. Igual puedes guardar y quedará en negativo.</p>` : ''}${(() => { const VM = vmap(); let c = 0, ok = true; lines.forEach(l => { const x = costoLinea(l, VM); if (x === null) ok = false; else c += x; }); const v = lines.reduce((a, l) => a + l.p * l.q, 0) / 1.19; const ee = frm.elements.envio ? empaqueEnvio(frm.elements.envio.value) : 0; c += ok ? ee : 0; return ok && c && v ? `<p class="sm mut" style="margin:6px 0 0">Costo: ${clp(c)}${ee ? ' (incluye empaque de envío ' + clp(ee) + ')' : ''} · Margen bruto: <b>${Math.round((v - c) / v * 100)} %</b> (${clp(v - c)} sin IVA)</p>` : ''; })()}${pesoLineas(lines) ? `<p class="sm mut" style="margin:6px 0 0">Peso estimado para envío: ${pesoLineas(lines).toLocaleString('es-CL', {maximumFractionDigits: 2})} kg${blueCfg && blueCfg.api ? '' : ' · La emisión de OS se activa cuando conectes la API de Blue Express'}</p>` : ''}`;
+ return `<table class="lt"><tbody>${lines.map((l, i) => `<tr><td><strong>${esc(l.n)}</strong>${l.mols && l.mols.length > 1 ? `<select data-lmol="${i}" aria-label="Molienda">${l.mols.map(m => `<option value="${m.id}"${m.id === l.pid ? ' selected' : ''}>${esc(m.mol || 'Sin molienda')}</option>`).join('')}</select>` : ''}</td><td><input type="number" min="1" step="1" value="${l.q}" data-lq="${i}" aria-label="Cantidad"></td><td><input inputmode="numeric" value="${esc(money(l.p))}" data-lp="${i}" aria-label="Precio unitario"></td><td class="num">${clp(l.p * l.q)}</td><td><button type="button" class="btn ic" data-lx="${i}" aria-label="Quitar">×</button></td></tr>`).join('')}</tbody></table>${falta.length && !(cur && cur.rec) ? `<p class="lw">Ojo: no alcanza el stock de ${falta.map(([o]) => esc((invOf(o) || {}).nombre || o)).join(', ')}. Igual puedes guardar y quedará en negativo.</p>` : ''}${(() => { const VM = vmap(); let c = 0, ok = true; lines.forEach(l => { const x = costoLinea(l, VM); if (x === null) ok = false; else c += x; }); const v = lines.reduce((a, l) => a + l.p * l.q, 0) / 1.19; const ee = frm.elements.envio ? empaqueEnvio(frm.elements.envio.value) : 0, cm = frm.elements.medio ? comision(lines.reduce((a, l) => a + l.p * l.q, 0), frm.elements.medio.value) : 0; c += ok ? ee + cm : 0; return ok && c && v ? `<p class="sm mut" style="margin:6px 0 0">Costo: ${clp(c)}${ee || cm ? ' (incluye ' + [ee ? 'empaque de envío ' + clp(ee) : '', cm ? 'comisión ' + clp(cm) : ''].filter(Boolean).join(' y ') + ')' : ''} · Margen bruto: <b>${Math.round((v - c) / v * 100)} %</b> (${clp(v - c)} sin IVA)</p>` : ''; })()}${pesoLineas(lines) ? `<p class="sm mut" style="margin:6px 0 0">Peso estimado para envío: ${pesoLineas(lines).toLocaleString('es-CL', {maximumFractionDigits: 2})} kg${blueCfg && blueCfg.api ? '' : ' · La emisión de OS se activa cuando conectes la API de Blue Express'}</p>` : ''}`;
 }
 function drawLines() { const b = $('#lines'); if (b) b.innerHTML = linesHTML(); const t = frm.elements.total; if (t && lines.length) t.value = money(lines.reduce((a, l) => a + l.p * l.q, 0)); }
 function addLine(o) {
@@ -961,7 +973,7 @@ frm.addEventListener('change', e => {
  if (el.dataset.lmol !== undefined) { lines[Number(el.dataset.lmol)].pid = Number(el.value); }
  if (el.name === 't' && el.closest('.rcr')) showRt(el.closest('.rcr'));
  if (el.name === 'tipo' && cur && cur.col === 'clientes') empToggle();
- if (el.name === 'envio' && cur && cur.col === 'pedidos') drawLines();
+ if ((el.name === 'envio' || el.name === 'medio') && cur && cur.col === 'pedidos') drawLines();
  if (el.name === 'rut' && rutOk(el.value)) el.value = rutFmt(el.value);
 });
 frm.addEventListener('keydown', e => {
