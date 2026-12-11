@@ -23,7 +23,7 @@ const MEDIO = ['Mercado Pago','Transferencia','Efectivo','SumUp / tarjeta','Merc
 const ENT = ['Por preparar','Preparando','Listo para retirar','Despachado','Entregado','Cancelado'];
 const CAT = ['Café (grano / tostado)','Envases y etiquetas','Insumos (leche, vasos, tapas)','Combustible','Mantención Suzuki Carry','Envíos y courier','Comisiones (Mercado Pago, ML)','Marketing y publicidad','Equipos y utensilios','Permisos y trámites','Software y web','Otros'];
 const F = {
- pedidos: [{k:'fecha',l:'Fecha del pedido',t:'date',req:1},{k:'cliente',l:'Cliente',t:'cliente',req:1,w:1},{k:'contacto',l:'Contacto',t:'text',h:'Teléfono, correo o @'},{k:'canal',l:'Canal',t:'select',o:CANAL},
+ pedidos: [{k:'fecha',l:'Fecha del pedido',t:'date',req:1},{k:'cliente',l:'Cliente',t:'cliente',req:1,w:1},{k:'telefono',l:'Teléfono',t:'text',ph:'+56 9 1234 5678'},{k:'email',l:'Correo',t:'text',ph:'nombre@correo.cl'},{k:'canal',l:'Canal',t:'select',o:CANAL},
   {k:'items',l:'Productos',t:'lineas',w:1},{k:'detalle',l:'Detalle o notas',t:'textarea',w:1,ph:'Opcional: lo que no esté en la lista de productos'},{k:'total',l:'Total (IVA incluido)',t:'money',req:1},{k:'abono',l:'Monto ya pagado',t:'money',h:'Si es abono parcial'},
   {k:'pago',l:'Estado de pago',t:'select',o:['Pendiente','Abonado','Pagado']},{k:'medio',l:'Medio de pago',t:'select',o:MEDIO},
   {k:'entrega',l:'Estado de entrega',t:'select',o:ENT},{k:'envio',l:'Forma de entrega',t:'select',o:['Retiro en Cantera Café','Blue Express','Despacho propio','Courier','Mercado Envíos','En evento / carro']},{k:'direccion',l:'Dirección de entrega',t:'text',w:1},
@@ -343,7 +343,7 @@ function pedList() {
  else if (pf === 'cobrar') L = L.filter(p => p.entrega !== 'Cancelado' && saldo(p) > 0);
  else if (pf === 'web') L = L.filter(p => p.woo);
  else if (pf === 'mes') L = L.filter(p => ym(p.fecha) === month);
- if (q) { const s = q.toLowerCase(); L = L.filter(p => [p.cliente, p.detalle, p.contacto, p.folio, p.courier, p.canal, p.numero].join(' ').toLowerCase().includes(s)); }
+ if (q) { const s = q.toLowerCase(); L = L.filter(p => [p.cliente, p.detalle, p.contacto, p.telefono, p.email, p.folio, p.courier, p.canal, p.numero].join(' ').toLowerCase().includes(s)); }
  return L.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.creado || 0) - (a.creado || 0));
 }
 function pedTable() {
@@ -538,7 +538,7 @@ function cliInfo(c) { return c ? `${esc(c.tipo || 'Persona')}${c.razon ? ' · ' 
 function pickCliente(c) {
  const E = frm.elements, set = (k, v) => { if (E[k] && v !== undefined && v !== null && v !== '') E[k].value = v; };
  E.cliente.value = cliName(c); E.clienteId.value = c.id;
- set('contacto', [c.telefono, c.email].filter(Boolean).join(' '));
+ set('telefono', c.telefono); set('email', c.email);
  set('doc', c.doc); set('canal', c.canal); set('envio', c.envio);
  if (E.direccion && !E.direccion.value) set('direccion', [c.direccion, c.comuna].filter(Boolean).join(', '));
  const inf = $('#cinfo'); if (inf) inf.innerHTML = cliInfo(c);
@@ -670,6 +670,12 @@ async function saveRecetas() {
 }
 
 /* ---------- Formularios ---------- */
+// Separa un contacto antiguo ("912345678 nombre@correo.cl") en teléfono y correo.
+function splitContacto(t) {
+ const s = String(t || ''), m = s.match(/[^\s,;]+@[^\s,;]+\.[^\s,;]+/);
+ const email = m ? m[0].toLowerCase() : '', tel = s.replace(m ? m[0] : '', '').replace(/[,;]/g, ' ').trim();
+ return {telefono: tel, email};
+}
 const money = v => v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('es-CL');
 function field(f, v, off) {
  const id = 'tf_' + f.k, val = v ?? '', dis = off ? ' disabled' : ''; let inp;
@@ -695,6 +701,8 @@ function openForm(col, id, pre) {
  const back = cur && cur.backNext; cur = {col, id, rec}; if (back) cur.back = back; const v = rec ? {...rec, ...(pre || {})} : Object.assign(defaults(col), pre || {});
  cur.cid = v.clienteId || (rec ? cliMatch(rec) : null);
  const isWoo = !!(rec && rec.woo);
+ if (col === 'pedidos' && v.contacto && !v.telefono && !(v.email && !isWoo)) Object.assign(v, splitContacto(v.contacto));
+ if (col === 'pedidos' && isWoo && !v.telefono) v.telefono = splitContacto(v.contacto).telefono;
  $('#dt').textContent = isWoo ? 'Pedido web #' + rec.numero : (id ? 'Editar ' : col === 'iva' ? 'Registrar ' : 'Nuevo ') + TIT[col];
  const wu = isWoo ? safeUrl(rec.wooUrl) : '';
  $('#dsub').innerHTML = isWoo ? `Estado en WooCommerce: ${esc(rec.wooStatus)}${rec.envioWoo ? ' · ' + esc(rec.envioWoo) : ''}${wu ? ` · <a href="${esc(wu)}">Abrir en WooCommerce</a>` : ''}` : '';
@@ -723,7 +731,9 @@ frm.addEventListener('submit', async e => {
  if (bad) { bad.focus(); toast('Completa los campos con *'); return; }
  if (cur.col === 'clientes' && o.tipo === 'Empresa') { const miss = F.clientes.filter(f => f.er && !String(o[f.k] || '').trim()); if (miss.length) { frm.elements[miss[0].k].focus(); toast('Para empresas falta: ' + miss.map(f => f.l.toLowerCase()).join(', ')); return; } }
  if (cur.col === 'clientes') { if (o.rut) { if (!rutOk(o.rut)) { frm.elements.rut.focus(); toast('El RUT no es válido, revisa el dígito verificador'); return; } o.rut = rutFmt(o.rut); } if (o.tipo !== 'Empresa') { o.razon = ''; o.giro = ''; } if (o.email) o.email = o.email.toLowerCase(); }
- if (cur.col === 'pedidos' && !isWoo) { const cid = frm.elements.clienteId ? frm.elements.clienteId.value : ''; const c = cid ? cliOf(cid) : null; o.clienteId = c ? c.id : ''; o.clienteRut = c ? c.rut || '' : ''; o.clienteRazon = c ? c.razon || '' : ''; o.clienteTipo = c ? c.tipo || '' : ''; if (c && c.email) o.email = c.email; }
+ if (cur.col === 'pedidos' && !isWoo) { if (o.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) { frm.elements.email.focus(); toast('Revisa el correo'); return; } if (o.email) o.email = o.email.toLowerCase(); o.contacto = [o.telefono, o.email].filter(Boolean).join(' '); }
+ if (cur.col === 'clientes' && o.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) { frm.elements.email.focus(); toast('Revisa el correo'); return; }
+ if (cur.col === 'pedidos' && !isWoo) { const cid = frm.elements.clienteId ? frm.elements.clienteId.value : ''; const c = cid ? cliOf(cid) : null; o.clienteId = c ? c.id : ''; o.clienteRut = c ? c.rut || '' : ''; o.clienteRazon = c ? c.razon || '' : ''; o.clienteTipo = c ? c.tipo || '' : ''; if (c && c.email && !o.email) o.email = c.email; }
  if (cur.col === 'pedidos' && !isWoo && o.items && o.items.length && !o.detalle) o.detalle = o.items.map(l => l.q + ' × ' + l.n + (l.mol ? ' (' + l.mol + ')' : '')).join(', ');
  if (cur.col === 'movs') { const i = invOf(o.o); if (!i) { toast('Elige un café o producto'); return; } const amt = (Number(o.cant) || 0) * (i.unidad === 'u' ? 1 : 1000); const actual = (stockMap()[o.o] || 0) - (cur.rec && cur.rec.o === o.o ? Number(cur.rec.q) || 0 : 0); o.q = /^Entrada/.test(o.tipo) ? amt : o.tipo === 'Merma' ? -amt : amt - actual; }
  const {col, id, rec, back} = cur; dlg.close();
@@ -806,7 +816,7 @@ root.addEventListener('click', e => {
  if ((el = t.closest('[data-new]'))) return openForm(el.dataset.new);
  if ((el = t.closest('[data-venta]'))) {
   const ev = S.eventos.find(x => x.id === el.dataset.venta); if (!ev) return;
-  return openForm('pedidos', null, {fecha: ev.fecha, cliente: ev.cliente || ev.nombre, contacto: ev.contacto || '', canal: 'Evento', detalle: 'Servicio de café: ' + ev.nombre + (ev.personas ? ' (' + ev.personas + ' personas)' : ''), total: ev.monto || '', abono: ev.abono || '', pago: ev.abono && ev.abono >= (ev.monto || 0) ? 'Pagado' : ev.abono ? 'Abonado' : 'Pendiente', envio: 'En evento / carro', entregaFecha: ev.fecha, entrega: ev.estado === 'Realizado' ? 'Entregado' : 'Por preparar'});
+  return openForm('pedidos', null, {fecha: ev.fecha, cliente: ev.cliente || ev.nombre, ...splitContacto(ev.contacto), canal: 'Evento', detalle: 'Servicio de café: ' + ev.nombre + (ev.personas ? ' (' + ev.personas + ' personas)' : ''), total: ev.monto || '', abono: ev.abono || '', pago: ev.abono && ev.abono >= (ev.monto || 0) ? 'Pagado' : ev.abono ? 'Abonado' : 'Pendiente', envio: 'En evento / carro', entregaFecha: ev.fecha, entrega: ev.estado === 'Realizado' ? 'Entregado' : 'Por preparar'});
  }
  if ((el = t.closest('[data-edit]'))) { const i = el.dataset.edit.indexOf(':'); fresh.delete(el.dataset.edit.slice(i + 1)); return openForm(el.dataset.edit.slice(0, i), el.dataset.edit.slice(i + 1)); }
  if ((el = t.closest('[data-newev]'))) return openForm('eventos', null, {fecha: el.dataset.newev});
